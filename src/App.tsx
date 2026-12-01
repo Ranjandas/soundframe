@@ -1,0 +1,612 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { ExportModal } from './components/ExportModal'
+import { InspectorPanel } from './components/InspectorPanel'
+import { PreviewStage } from './components/PreviewStage'
+import { StudioHeader } from './components/StudioHeader'
+import { extractPaletteFromImage } from './lib/colorExtract'
+import { createDemoAudioBuffer } from './lib/demoAudio'
+import { extractWaveformPeaks } from './lib/fft'
+import { exportMusicVideo, type ExportProgress } from './lib/videoExporter'
+import type {
+  ExportResult,
+  LoadedAudio,
+  LoadedImage,
+  ProjectConfig,
+} from './types'
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+const DEFAULT_CONFIG: ProjectConfig = {
+  aspectRatio: '4:5',
+  template: 'streaming',
+  visualizerStyle: 'bars',
+  useAutoAccent: true,
+  manualAccent: '#f59e0b',
+  framing: { zoom: 1, offsetX: 0, offsetY: 0 },
+  showTrackText: true,
+  title: 'Golden Hour Waves',
+  artist: 'SoundFrame Studio',
+  trimStart: 0,
+  trimEnd: 24,
+  fadeIn: 0,
+  fadeOut: 1,
+  timestampMode: 'clip',
+  fps: 30,
+}
+
+function cleanTitleFromFilename(filename: string): string {
+  return filename
+    .replace(/\.[^/.]+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export default function App() {
+  const [config, setConfig] = useState<ProjectConfig>(DEFAULT_CONFIG)
+  const [audio, setAudio] = useState<LoadedAudio | null>(null)
+  const [image, setImage] = useState<LoadedImage | null>(null)
+  const [isDecodingAudio, setIsDecodingAudio] = useState(false)
+  const [isLoadingDemo, setIsLoadingDemo] = useState(false)
+  const [isDragOver, setIsDragOver] = useState(false)
+  const [toastError, setToastError] = useState<string | null>(null)
+
+  // Live playback state
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [displayTime, setDisplayTime] = useState(0)
+  const playbackTimeRef = useRef(0)
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null)
+  const gainNodeRef = useRef<GainNode | null>(null)
+  const playStartCtxTimeRef = useRef(0)
+  const playStartOffsetRef = useRef(0)
+
+  // Export state
+  const [exportOpen, setExportOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null)
+  const [exportResult, setExportResult] = useState<ExportResult | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const exportAbortRef = useRef<AbortController | null>(null)
+
+  // PWA install prompt
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault()
+      setInstallPrompt(e as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return
+    await installPrompt.prompt()
+    await installPrompt.userChoice
+    setInstallPrompt(null)
+  }
+
+  const getAudioContext = useCallback(() => {
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioContext()
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {})
+    }
+    return audioCtxRef.current
+  }, [])
+
+  const stopPlaybackNode = useCallback(() => {
+    if (sourceNodeRef.current) {
+      try {
+        sourceNodeRef.current.onended = null
+        sourceNodeRef.current.stop()
+        sourceNodeRef.current.disconnect()
+      } catch {
+        // already stopped
+      }
+      sourceNodeRef.current = null
+    }
+    if (gainNodeRef.current) {
+      try {
+        gainNodeRef.current.disconnect()
+      } catch {
+        // ignore
+      }
+      gainNodeRef.current = null
+    }
+  }, [])
+
+  const startPlaybackFrom = useCallback(
+    (trackTime: number, targetAudio: LoadedAudio, cfg: ProjectConfig) => {
+      stopPlaybackNode()
+      const ctx = getAudioContext()
+      const safeStart = Math.max(
+        cfg.trimStart,
+        Math.min(cfg.trimEnd - 0.1, trackTime),
+      )
+      const remaining = Math.max(0.05, cfg.trimEnd - safeStart)
+
+      const src = ctx.createBufferSource()
+      src.buffer = targetAudio.buffer
+
+      const gain = ctx.createGain()
+      const now = ctx.currentTime
+      const clipDuration = Math.max(0.5, cfg.trimEnd - cfg.trimStart)
+      const clipElapsedAtStart = safeStart - cfg.trimStart
+
+      // Schedule fade-in / fade-out envelope matching exported MP4
+      const effFadeIn = Math.min(cfg.fadeIn, clipDuration * 0.45)
+      const effFadeOut = Math.min(cfg.fadeOut, clipDuration * 0.45)
+      gain.gain.setValueAtTime(1, now)
+      if (effFadeIn > 0 && clipElapsedAtStart < effFadeIn) {
+        const initRatio = Math.max(0.0001, clipElapsedAtStart / effFadeIn)
+        gain.gain.setValueAtTime(initRatio, now)
+        gain.gain.linearRampToValueAtTime(1, now + (effFadeIn - clipElapsedAtStart))
+      }
+      if (effFadeOut > 0) {
+        const fadeOutStartRel = Math.max(0, clipDuration - effFadeOut - clipElapsedAtStart)
+        if (fadeOutStartRel < remaining) {
+          gain.gain.setValueAtTime(1, now + fadeOutStartRel)
+          gain.gain.linearRampToValueAtTime(0.0001, now + remaining)
+        }
+      }
+
+      src.connect(gain)
+      gain.connect(ctx.destination)
+
+      playStartCtxTimeRef.current = now
+      playStartOffsetRef.current = safeStart
+      playbackTimeRef.current = safeStart
+      setDisplayTime(safeStart)
+
+      sourceNodeRef.current = src
+      gainNodeRef.current = gain
+      src.start(now, safeStart, remaining)
+      setIsPlaying(true)
+    },
+    [getAudioContext, stopPlaybackNode],
+  )
+
+  // Keep playbackTimeRef & displayTime ticking smoothly and looping within [trimStart, trimEnd]
+  useEffect(() => {
+    if (!isPlaying || !audio) return
+    let rafId = 0
+    let lastUiSync = 0
+
+    const tick = (nowMs: number) => {
+      const ctx = audioCtxRef.current
+      if (!ctx) return
+      const elapsed = ctx.currentTime - playStartCtxTimeRef.current
+      const current = playStartOffsetRef.current + elapsed
+
+      if (current >= config.trimEnd - 0.02) {
+        // Seamless loop back to clip start
+        startPlaybackFrom(config.trimStart, audio, config)
+        return
+      }
+
+      playbackTimeRef.current = current
+      if (nowMs - lastUiSync > 50) {
+        setDisplayTime(current)
+        lastUiSync = nowMs
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [isPlaying, audio, config, startPlaybackFrom])
+
+  const handleTogglePlay = useCallback(() => {
+    if (!audio) return
+    if (isPlaying) {
+      stopPlaybackNode()
+      setIsPlaying(false)
+    } else {
+      const startAt =
+        playbackTimeRef.current < config.trimStart ||
+        playbackTimeRef.current >= config.trimEnd - 0.15
+          ? config.trimStart
+          : playbackTimeRef.current
+      startPlaybackFrom(startAt, audio, config)
+    }
+  }, [audio, isPlaying, stopPlaybackNode, startPlaybackFrom, config])
+
+  const handleRestart = useCallback(() => {
+    if (!audio) return
+    playbackTimeRef.current = config.trimStart
+    setDisplayTime(config.trimStart)
+    if (isPlaying) {
+      startPlaybackFrom(config.trimStart, audio, config)
+    }
+  }, [audio, config, isPlaying, startPlaybackFrom])
+
+  const handleSeek = useCallback(
+    (trackTime: number) => {
+      if (!audio) return
+      const clamped = Math.max(config.trimStart, Math.min(config.trimEnd, trackTime))
+      playbackTimeRef.current = clamped
+      setDisplayTime(clamped)
+      if (isPlaying) {
+        startPlaybackFrom(clamped, audio, config)
+      }
+    },
+    [audio, config, isPlaying, startPlaybackFrom],
+  )
+
+  const handleUpdateConfig = useCallback(
+    (patch: Partial<ProjectConfig>) => {
+      setConfig((prev) => {
+        const next = { ...prev, ...patch }
+        if (
+          audio &&
+          (patch.trimStart !== undefined || patch.trimEnd !== undefined)
+        ) {
+          if (
+            playbackTimeRef.current < next.trimStart ||
+            playbackTimeRef.current > next.trimEnd
+          ) {
+            playbackTimeRef.current = next.trimStart
+            setDisplayTime(next.trimStart)
+            if (isPlaying) {
+              startPlaybackFrom(next.trimStart, audio, next)
+            }
+          }
+        }
+        return next
+      })
+    },
+    [audio, isPlaying, startPlaybackFrom],
+  )
+
+  const loadPhotoFromUrl = useCallback(
+    (url: string, fileName: string, shouldRevokePrev = true) => {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => {
+        const palette = extractPaletteFromImage(img)
+        setImage((prev) => {
+          if (shouldRevokePrev && prev?.url.startsWith('blob:')) {
+            URL.revokeObjectURL(prev.url)
+          }
+          return {
+            fileName,
+            url,
+            image: img,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            palette,
+          }
+        })
+        setConfig((prev) => ({
+          ...prev,
+          framing: { zoom: 1, offsetX: 0, offsetY: 0 },
+        }))
+        setToastError(null)
+      }
+      img.onerror = () => {
+        setToastError('Could not load that image. Please try a JPG, PNG, or WebP photo.')
+      }
+      img.src = url
+    },
+    [],
+  )
+
+  const handleUploadPhoto = useCallback(
+    (file: File) => {
+      const url = URL.createObjectURL(file)
+      loadPhotoFromUrl(url, file.name, true)
+    },
+    [loadPhotoFromUrl],
+  )
+
+  const handleUploadAudio = useCallback(
+    async (file: File) => {
+      setIsDecodingAudio(true)
+      setToastError(null)
+      stopPlaybackNode()
+      setIsPlaying(false)
+
+      try {
+        const arrayBuffer = await file.arrayBuffer()
+        const ctx = getAudioContext()
+        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0))
+        const peaks = extractWaveformPeaks(decoded, 150)
+
+        const loaded: LoadedAudio = {
+          fileName: file.name,
+          duration: decoded.duration,
+          buffer: decoded,
+          peaks,
+        }
+        setAudio(loaded)
+
+        // Default to up to 30s highlight for long tracks, or full track if <= 60s
+        const defaultEnd =
+          decoded.duration > 60 ? 30 : decoded.duration
+        playbackTimeRef.current = 0
+        setDisplayTime(0)
+
+        setConfig((prev) => ({
+          ...prev,
+          trimStart: 0,
+          trimEnd: defaultEnd,
+          title:
+            prev.title === DEFAULT_CONFIG.title || !prev.title
+              ? cleanTitleFromFilename(file.name)
+              : prev.title,
+        }))
+      } catch {
+        setToastError(
+          'Could not decode that audio file. Please try MP3, WAV, M4A, or OGG.',
+        )
+      } finally {
+        setIsDecodingAudio(false)
+      }
+    },
+    [getAudioContext, stopPlaybackNode],
+  )
+
+  const handleLoadDemo = useCallback(async () => {
+    setIsLoadingDemo(true)
+    setToastError(null)
+    stopPlaybackNode()
+    setIsPlaying(false)
+
+    try {
+      // Load real generated analog sunset cover artwork
+      loadPhotoFromUrl('./demo-cover.jpg', 'sunset-waves.jpg', true)
+
+      // Synthesize chill 24s lo-fi track completely offline
+      const ctx = getAudioContext()
+      const demoBuffer = createDemoAudioBuffer(ctx)
+      const peaks = extractWaveformPeaks(demoBuffer, 150)
+      const demoAudio: LoadedAudio = {
+        fileName: 'golden-hour-lofi.wav',
+        duration: demoBuffer.duration,
+        buffer: demoBuffer,
+        peaks,
+      }
+      setAudio(demoAudio)
+
+      const nextConfig: ProjectConfig = {
+        ...config,
+        title: 'Golden Hour Waves',
+        artist: 'SoundFrame Session',
+        trimStart: 0,
+        trimEnd: 15,
+        fadeIn: 0,
+        fadeOut: 1,
+        useAutoAccent: true,
+      }
+      setConfig(nextConfig)
+      playbackTimeRef.current = 0
+      setDisplayTime(0)
+
+      // Auto-start playback so user immediately sees the EQ bars groove
+      startPlaybackFrom(0, demoAudio, nextConfig)
+    } catch {
+      setToastError('Could not initialize demo session.')
+    } finally {
+      setIsLoadingDemo(false)
+    }
+  }, [config, getAudioContext, loadPhotoFromUrl, startPlaybackFrom, stopPlaybackNode])
+
+  // Global drag-and-drop support for effortless workflow
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDragOver(false)
+    const files = Array.from(e.dataTransfer.files)
+    for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        handleUploadPhoto(file)
+      } else if (
+        file.type.startsWith('audio/') ||
+        /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(file.name)
+      ) {
+        handleUploadAudio(file)
+      }
+    }
+  }
+
+  const accentColor = config.useAutoAccent
+    ? (image?.palette.accent ?? '#f59e0b')
+    : config.manualAccent
+  const backdropTint = image?.palette.backdropTint ?? '#14161d'
+
+  const canExport = Boolean(audio && image)
+
+  const handleStartExport = async () => {
+    if (!audio || !image) return
+    // Pause preview during offline export to free CPU/Audio resources
+    if (isPlaying) {
+      stopPlaybackNode()
+      setIsPlaying(false)
+    }
+
+    if (exportResult?.url) {
+      URL.revokeObjectURL(exportResult.url)
+    }
+
+    const abortController = new AbortController()
+    exportAbortRef.current = abortController
+
+    setExportResult(null)
+    setExportError(null)
+    setExportProgress({ phase: 'preparing', percent: 2 })
+    setExportOpen(true)
+    setIsExporting(true)
+
+    try {
+      const result = await exportMusicVideo({
+        config,
+        audioBuffer: audio.buffer,
+        image: image.image,
+        accentColor,
+        backdropTint,
+        outputBaseName:
+          config.showTrackText && config.title.trim()
+            ? config.title
+            : audio.fileName,
+        signal: abortController.signal,
+        onProgress: (p) => setExportProgress(p),
+      })
+      setExportResult(result)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setExportOpen(false)
+      } else {
+        setExportError(
+          err instanceof Error
+            ? err.message
+            : 'An unexpected error occurred while rendering the video.',
+        )
+      }
+    } finally {
+      setIsExporting(false)
+      exportAbortRef.current = null
+    }
+  }
+
+  const handleCancelExport = () => {
+    exportAbortRef.current?.abort()
+  }
+
+  // Cleanup object URLs & AudioContext on unmount
+  useEffect(() => {
+    return () => {
+      stopPlaybackNode()
+      audioCtxRef.current?.close().catch(() => {})
+    }
+  }, [stopPlaybackNode])
+
+  // Spacebar shortcut to play/pause when not typing in inputs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.code === 'Space' &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement
+        )
+      ) {
+        if (audio && !exportOpen) {
+          e.preventDefault()
+          handleTogglePlay()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [audio, exportOpen, handleTogglePlay])
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault()
+        setIsDragOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragOver(false)
+      }}
+      onDrop={handleDrop}
+      className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0c0d10] text-zinc-100"
+    >
+      <StudioHeader
+        canExport={canExport}
+        isExporting={isExporting}
+        isLoadingDemo={isLoadingDemo}
+        canInstallPwa={Boolean(installPrompt)}
+        onLoadDemo={handleLoadDemo}
+        onInstallPwa={handleInstallPwa}
+        onExport={handleStartExport}
+      />
+
+      {toastError && (
+        <div className="mx-4 mt-3 lg:mx-6 px-4 py-2.5 rounded-xl bg-red-500/12 border border-red-500/25 text-xs text-red-200 flex items-center justify-between shrink-0">
+          <span>{toastError}</span>
+          <button
+            type="button"
+            onClick={() => setToastError(null)}
+            className="text-red-300 hover:text-white ml-4 font-medium"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Responsive Studio Split */}
+      <main className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
+        {/* Left / Top: Live Interactive Canvas Stage */}
+        <section
+          aria-label="Live video preview"
+          className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.035),_transparent_65%)] overflow-hidden"
+        >
+          <PreviewStage
+            config={config}
+            audio={audio}
+            image={image}
+            accentColor={accentColor}
+            backdropTint={backdropTint}
+            isPlaying={isPlaying}
+            playbackTimeRef={playbackTimeRef}
+            displayTime={displayTime}
+            onTogglePlay={handleTogglePlay}
+            onRestart={handleRestart}
+            onChangeAspect={(aspectRatio) => handleUpdateConfig({ aspectRatio })}
+            onChangeFraming={(framing) => handleUpdateConfig({ framing })}
+          />
+        </section>
+
+        {/* Right / Bottom: Studio Inspector */}
+        <InspectorPanel
+          config={config}
+          audio={audio}
+          image={image}
+          accentColor={accentColor}
+          displayTime={displayTime}
+          isDecodingAudio={isDecodingAudio}
+          canExport={canExport}
+          isExporting={isExporting}
+          onUploadPhoto={handleUploadPhoto}
+          onUploadAudio={handleUploadAudio}
+          onUpdateConfig={handleUpdateConfig}
+          onSeek={handleSeek}
+          onExport={handleStartExport}
+        />
+      </main>
+
+      {/* Full-window Drop Overlay */}
+      {isDragOver && (
+        <div className="fixed inset-0 z-40 pointer-events-none bg-black/70 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="rounded-2xl border-2 border-dashed border-amber-400/70 bg-[#14161b]/95 px-10 py-8 text-center">
+            <p className="text-base font-semibold text-zinc-100">
+              Drop your photo or audio file
+            </p>
+            <p className="text-xs text-zinc-400 mt-1">
+              Supports JPG, PNG, WebP, MP3, WAV, M4A, OGG & FLAC
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Export Progress & Ready-to-Share Modal */}
+      <ExportModal
+        isOpen={exportOpen}
+        isExporting={isExporting}
+        progress={exportProgress}
+        result={exportResult}
+        error={exportError}
+        onCancel={handleCancelExport}
+        onClose={() => setExportOpen(false)}
+      />
+    </div>
+  )
+}
