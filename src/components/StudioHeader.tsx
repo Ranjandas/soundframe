@@ -46,10 +46,13 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           id="load-demo-btn"
           disabled={isLoadingDemo}
           onClick={onLoadDemo}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors disabled:opacity-50"
         >
           <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-          <span>{isLoadingDemo ? 'Loading…' : 'Try Demo'}</span>
+          <span className="hidden sm:inline">
+            {isLoadingDemo ? 'Loading…' : 'Try Demo'}
+          </span>
+          <span className="sm:hidden">{isLoadingDemo ? '…' : 'Demo'}</span>
         </button>
 
         {canInstallPwa && (
@@ -57,11 +60,13 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             type="button"
             id="install-pwa-btn"
             onClick={onInstallPwa}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors"
+            aria-label="Install SoundFrame app"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors"
             title="Install SoundFrame as an offline app"
           >
             <Smartphone className="w-3.5 h-3.5" />
-            <span>Install App</span>
+            <span className="hidden sm:inline">Install App</span>
+            <span className="sm:hidden">Install</span>
           </button>
         )}
 
@@ -70,14 +75,15 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           id="header-export-btn"
           disabled={!canExport || isExporting}
           onClick={onExport}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+          className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
             canExport && !isExporting
               ? 'bg-zinc-100 text-zinc-950 hover:bg-white active:scale-[0.98] shadow-sm'
               : 'bg-white/10 text-zinc-500 cursor-not-allowed'
           }`}
         >
           <Download className="w-3.5 h-3.5" />
-          <span>Export MP4</span>
+          <span className="hidden sm:inline">Export MP4</span>
+          <span className="sm:hidden">Export</span>
         </button>
       </div>
     </header>
