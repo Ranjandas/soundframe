@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { AboutModal } from './components/AboutModal'
 import { ExportModal } from './components/ExportModal'
 import { InspectorPanel } from './components/InspectorPanel'
 import { PreviewStage } from './components/PreviewStage'
@@ -83,7 +84,8 @@ export default function App() {
   const playStartCtxTimeRef = useRef(0)
   const playStartOffsetRef = useRef(0)
 
-  // Export state
+  // Export & About modals
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null)
@@ -662,7 +664,7 @@ export default function App() {
           e.target instanceof HTMLSelectElement
         )
       ) {
-        if (audio && !exportOpen) {
+        if (audio && !exportOpen && !aboutOpen) {
           e.preventDefault()
           if (isSyncMode) {
             handleStampSyncLine()
@@ -674,7 +676,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audio, exportOpen, isSyncMode, handleStampSyncLine, handleTogglePlay])
+  }, [audio, exportOpen, aboutOpen, isSyncMode, handleStampSyncLine, handleTogglePlay])
 
   return (
     <div
@@ -696,6 +698,7 @@ export default function App() {
         onLoadDemo={handleLoadDemo}
         onInstallPwa={handleInstallPwa}
         onExport={handleStartExport}
+        onOpenAbout={() => setAboutOpen(true)}
       />
 
       {toastError && (
@@ -782,6 +785,9 @@ export default function App() {
         onCancel={handleCancelExport}
         onClose={() => setExportOpen(false)}
       />
+
+      {/* About SoundFrame Dialog */}
+      <AboutModal isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )
 }

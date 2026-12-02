@@ -1,5 +1,5 @@
 import React from 'react'
-import { Download, Smartphone, Sparkles } from 'lucide-react'
+import { Download, Info, Smartphone, Sparkles } from 'lucide-react'
 
 interface StudioHeaderProps {
   canExport: boolean
@@ -9,6 +9,7 @@ interface StudioHeaderProps {
   onLoadDemo: () => void
   onInstallPwa: () => void
   onExport: () => void
+  onOpenAbout: () => void
 }
 
 export const StudioHeader: React.FC<StudioHeaderProps> = ({
@@ -19,20 +20,34 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   onLoadDemo,
   onInstallPwa,
   onExport,
+  onOpenAbout,
 }) => {
   return (
     <header className="sticky top-0 z-30 h-14 px-4 lg:px-6 flex items-center justify-between border-b border-white/8 bg-[#0c0d10]/85 backdrop-blur-md">
-      {/* Brand */}
-      <div className="flex items-center gap-2.5">
+      {/* Brand + Version / About trigger */}
+      <div className="flex items-center gap-2.5 min-w-0">
         <img
           src="./favicon.svg"
           alt="SoundFrame logo"
-          className="w-8 h-8 rounded-lg shadow-sm"
+          className="w-8 h-8 rounded-lg shadow-sm shrink-0"
         />
-        <div className="leading-tight">
-          <h1 className="text-[15px] font-bold tracking-tight text-zinc-100">
-            SoundFrame
-          </h1>
+        <div className="leading-tight min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[15px] font-bold tracking-tight text-zinc-100">
+              SoundFrame
+            </h1>
+            <button
+              type="button"
+              id="open-about-btn"
+              onClick={onOpenAbout}
+              title={`About SoundFrame ${__APP_VERSION__}`}
+              aria-label={`About SoundFrame ${__APP_VERSION__}`}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono-tabular font-medium bg-white/[0.06] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.12] border border-white/8 transition-colors"
+            >
+              <Info className="w-3 h-3 shrink-0" />
+              <span className="hidden sm:inline">{__APP_VERSION__}</span>
+            </button>
+          </div>
           <p className="hidden sm:block text-[11px] text-zinc-500">
             Instagram Music Video Studio
           </p>
