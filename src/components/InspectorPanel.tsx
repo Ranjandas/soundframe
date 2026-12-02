@@ -301,7 +301,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <Layers className="w-3.5 h-3.5" />
               <h2>Player Template</h2>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   {
@@ -312,7 +312,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   {
                     id: 'glass-dock',
                     name: 'Glass Dock',
-                    desc: 'Full photo',
+                    desc: 'Full photo & dock',
+                  },
+                  {
+                    id: 'glass-cover',
+                    name: 'Glass Cover',
+                    desc: 'Cover, blur & dock',
                   },
                   {
                     id: 'lyrics-hero',

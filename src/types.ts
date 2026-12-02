@@ -1,6 +1,6 @@
 export type AspectRatioId = '4:5' | '1:1' | '9:16'
 
-export type TemplateId = 'streaming' | 'glass-dock' | 'lyrics-hero'
+export type TemplateId = 'streaming' | 'glass-dock' | 'glass-cover' | 'lyrics-hero'
 
 export type VisualizerStyle = 'bars' | 'mirrored' | 'pill'
 
