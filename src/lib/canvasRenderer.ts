@@ -512,8 +512,10 @@ export function renderVideoFrame(params: FrameRenderParams): void {
     renderStreamingTemplate(templateArgs)
   } else if (config.template === 'lyrics-hero') {
     renderLyricsHeroTemplate(templateArgs)
+  } else if (config.template === 'glass-cover') {
+    renderGlassDockTemplate(templateArgs, true)
   } else {
-    renderGlassDockTemplate(templateArgs)
+    renderGlassDockTemplate(templateArgs, false)
   }
 
   ctx.restore()
@@ -976,7 +978,10 @@ function renderLyricsHeroTemplate(args: InternalTemplateArgs): void {
   drawProgressBar(ctx, sidePad, progY, contentW, progress, leftLabel, rightLabel, accentColor, true)
 }
 
-function renderGlassDockTemplate(args: InternalTemplateArgs): void {
+function renderGlassDockTemplate(
+  args: InternalTemplateArgs,
+  coverAndBlur = false,
+): void {
   const {
     ctx,
     W,
@@ -985,6 +990,7 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
     image,
     blurredBackdrop,
     accentColor,
+    backdropTint,
     bars,
     progress,
     trackTime,
@@ -994,29 +1000,48 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
     isPlaying,
   } = args
 
-  // 1. Crisp full-bleed photo
-  if (image) {
-    drawCoverImage(ctx, image, 0, 0, W, H, config.framing)
-  } else {
-    drawPlaceholderArtwork(ctx, 0, 0, W, H, accentColor)
-  }
-
-  // Gentle bottom gradient scrim for ground & depth (slightly taller when lyrics float above dock)
-  const scrimStart = lyricsActive ? H * 0.24 : H * 0.45
-  const bottomScrim = ctx.createLinearGradient(0, scrimStart, 0, H)
-  bottomScrim.addColorStop(0, 'rgba(8, 9, 13, 0)')
-  if (lyricsActive) {
-    bottomScrim.addColorStop(0.55, 'rgba(8, 9, 13, 0.42)')
-  }
-  bottomScrim.addColorStop(1, 'rgba(8, 9, 13, 0.72)')
-  ctx.fillStyle = bottomScrim
-  ctx.fillRect(0, scrimStart, W, H - scrimStart)
-
-  // 2. Floating Frosted-Glass Player Dock
   const isSquare = config.aspectRatio === '1:1'
   const isReels = config.aspectRatio === '9:16'
   const hasText = config.showTrackText
 
+  // 1. Background layer (blurred atmospheric backdrop for Glass Cover, or full-bleed photo for Glass Dock)
+  if (coverAndBlur) {
+    if (blurredBackdrop) {
+      ctx.drawImage(blurredBackdrop, 0, 0, W, H)
+    } else {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H)
+      bgGrad.addColorStop(0, '#1b1d24')
+      bgGrad.addColorStop(1, '#0c0d11')
+      ctx.fillStyle = bgGrad
+      ctx.fillRect(0, 0, W, H)
+    }
+
+    const scrim = ctx.createLinearGradient(0, 0, 0, H)
+    scrim.addColorStop(0, hexWithAlpha(backdropTint, 0.34))
+    scrim.addColorStop(0.5, 'rgba(10, 11, 16, 0.48)')
+    scrim.addColorStop(1, 'rgba(8, 9, 13, 0.80)')
+    ctx.fillStyle = scrim
+    ctx.fillRect(0, 0, W, H)
+  } else {
+    if (image) {
+      drawCoverImage(ctx, image, 0, 0, W, H, config.framing)
+    } else {
+      drawPlaceholderArtwork(ctx, 0, 0, W, H, accentColor)
+    }
+
+    // Gentle bottom gradient scrim for ground & depth (slightly taller when lyrics float above dock)
+    const scrimStart = lyricsActive ? H * 0.24 : H * 0.45
+    const bottomScrim = ctx.createLinearGradient(0, scrimStart, 0, H)
+    bottomScrim.addColorStop(0, 'rgba(8, 9, 13, 0)')
+    if (lyricsActive) {
+      bottomScrim.addColorStop(0.55, 'rgba(8, 9, 13, 0.42)')
+    }
+    bottomScrim.addColorStop(1, 'rgba(8, 9, 13, 0.72)')
+    ctx.fillStyle = bottomScrim
+    ctx.fillRect(0, scrimStart, W, H - scrimStart)
+  }
+
+  // 2. Floating Frosted-Glass Player Dock metrics
   const dockMarginX = 60
   const dockW = W - dockMarginX * 2
   const dockPadX = 48
@@ -1037,13 +1062,76 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
     progSectionH +
     (hasText ? 0 : 28 + controlsH)
 
-  const bottomSafe = isReels ? 240 : 62
+  const bottomSafe = isReels ? 240 : isSquare ? 54 : 62
   const dockX = dockMarginX
   const dockY = H - bottomSafe - dockH
   const dockRadius = 42
 
-  // 2b. Floating Synced Lyrics cleanly above the glass dock
-  if (lyricsActive) {
+  // 2a. Centered Framed Album Cover + Optional Lyrics for Glass Cover
+  if (coverAndBlur) {
+    const topSafe = isReels ? 210 : isSquare ? 42 : 60
+    const availH = Math.max(240, dockY - topSafe - 26)
+
+    let artSize: number
+    let artY: number
+    if (lyricsActive) {
+      artSize = isSquare ? 280 : isReels ? 470 : 388
+      artY = topSafe
+    } else {
+      const maxArt = isSquare ? 500 : isReels ? 760 : 650
+      artSize = Math.min(maxArt, Math.round(availH * 0.84))
+      artY = topSafe + Math.round((availH - artSize) / 2)
+    }
+
+    const artX = (W - artSize) / 2
+    const artRadius = isSquare ? 28 : 36
+
+    // Cover elevation shadow
+    ctx.save()
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.56)'
+    ctx.shadowBlur = 64
+    ctx.shadowOffsetY = 24
+    ctx.fillStyle = '#14161b'
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.fill()
+    ctx.restore()
+
+    ctx.save()
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.clip()
+    if (image) {
+      drawCoverImage(ctx, image, artX, artY, artSize, artSize, config.framing)
+    } else {
+      drawPlaceholderArtwork(ctx, artX, artY, artSize, artSize, accentColor)
+    }
+    ctx.restore()
+
+    // Crisp rim highlight
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.17)'
+    ctx.lineWidth = 2
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.stroke()
+    ctx.restore()
+
+    if (lyricsActive) {
+      const lyricsY = artY + artSize + (isSquare ? 18 : 26)
+      const lyricsH = Math.max(180, dockY - lyricsY - (isSquare ? 18 : 24))
+      drawSyncedLyrics({
+        ctx,
+        lyrics: config.lyrics,
+        trackTime,
+        trimEnd: config.trimEnd,
+        x: 76,
+        y: lyricsY,
+        width: W - 152,
+        height: lyricsH,
+        accentColor,
+        baseScale: isSquare ? 0.82 : isReels ? 1.0 : 0.92,
+      })
+    }
+  } else if (lyricsActive) {
+    // 2b. Floating Synced Lyrics cleanly above the glass dock (Full-Bleed Glass Dock)
     const lyricsH = isSquare ? 260 : isReels ? 420 : 320
     const lyricsY = Math.max(isReels ? 220 : 60, dockY - lyricsH - 30)
     drawSyncedLyrics({
