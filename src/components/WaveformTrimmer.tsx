@@ -121,15 +121,15 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
       {/* Header row with clip length & range timestamps */}
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-mono-tabular text-zinc-200 font-medium">
+          <span className="font-mono-tabular text-[var(--sf-text)] font-medium">
             {formatTime(trimStart)} – {formatTime(trimEnd)}
           </span>
-          <span className="text-zinc-500">·</span>
-          <span className="font-mono-tabular text-zinc-400">
+          <span className="text-[var(--sf-text-muted)]">·</span>
+          <span className="font-mono-tabular text-[var(--sf-text-secondary)]">
             {clipDuration.toFixed(1)}s clip
           </span>
         </div>
-        <span className="font-mono-tabular text-zinc-500">
+        <span className="font-mono-tabular text-[var(--sf-text-muted)]">
           Total {formatTime(dur)}
         </span>
       </div>
@@ -142,7 +142,7 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="relative h-20 w-full select-none touch-none rounded-xl bg-[#0e1014] border border-white/10 overflow-hidden cursor-pointer"
+        className="relative h-20 w-full select-none touch-none rounded-xl bg-[var(--sf-waveform-bg)] border border-[var(--sf-border)] overflow-hidden cursor-pointer"
       >
         {/* Waveform peak bars */}
         <div className="absolute inset-0 flex items-center gap-[2px] px-1.5 py-2.5 pointer-events-none">
@@ -156,8 +156,8 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
                 className="flex-1 rounded-full transition-colors duration-75"
                 style={{
                   height: `${heightPct}%`,
-                  backgroundColor: inRange ? accentColor : 'rgba(255, 255, 255, 0.16)',
-                  opacity: inRange ? 0.92 : 0.65,
+                  backgroundColor: inRange ? accentColor : 'var(--sf-waveform-idle)',
+                  opacity: inRange ? 0.94 : 0.72,
                 }}
               />
             )
@@ -166,12 +166,18 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
 
         {/* Left & Right outside dimmed curtains */}
         <div
-          className="absolute inset-y-0 left-0 bg-black/55 pointer-events-none"
-          style={{ width: `${startPct}%` }}
+          className="absolute inset-y-0 left-0 pointer-events-none"
+          style={{
+            width: `${startPct}%`,
+            backgroundColor: 'var(--sf-waveform-curtain)',
+          }}
         />
         <div
-          className="absolute inset-y-0 right-0 bg-black/55 pointer-events-none"
-          style={{ width: `${Math.max(0, 100 - endPct)}%` }}
+          className="absolute inset-y-0 right-0 pointer-events-none"
+          style={{
+            width: `${Math.max(0, 100 - endPct)}%`,
+            backgroundColor: 'var(--sf-waveform-curtain)',
+          }}
         />
 
         {/* Selected draggable clip region */}
@@ -193,7 +199,7 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
               style={{
                 width: `${fadeInPct}%`,
                 background:
-                  'linear-gradient(to right, rgba(12,13,16,0.72), rgba(12,13,16,0))',
+                  'linear-gradient(to right, var(--sf-waveform-fade), transparent)',
               }}
             />
           )}
@@ -204,7 +210,7 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
               style={{
                 width: `${fadeOutPct}%`,
                 background:
-                  'linear-gradient(to left, rgba(12,13,16,0.72), rgba(12,13,16,0))',
+                  'linear-gradient(to left, var(--sf-waveform-fade), transparent)',
               }}
             />
           )}
@@ -217,16 +223,23 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
           return (
             <div
               key={`${t}-${idx}`}
-              className="absolute bottom-0 w-[2px] h-2.5 rounded-t-full bg-white/70 pointer-events-none z-10"
-              style={{ left: `${pct}%` }}
+              className="absolute bottom-0 w-[2px] h-2.5 rounded-t-full pointer-events-none z-10"
+              style={{
+                left: `${pct}%`,
+                backgroundColor: 'var(--sf-lyric-tick)',
+              }}
             />
           )
         })}
 
         {/* Playhead line */}
         <div
-          className="absolute inset-y-0 w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] pointer-events-none z-10"
-          style={{ left: `${playheadPct}%` }}
+          className="absolute inset-y-0 w-[2px] pointer-events-none z-10"
+          style={{
+            left: `${playheadPct}%`,
+            backgroundColor: 'var(--sf-playhead)',
+            boxShadow: '0 0 8px rgba(0, 0, 0, 0.35)',
+          }}
         />
 
         {/* Left Trim Handle */}
@@ -281,10 +294,10 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
                 onClick={() => applyDurationPreset(preset)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-white text-zinc-950'
+                    ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
                     : disabled
-                      ? 'bg-white/[0.03] text-zinc-600 cursor-not-allowed'
-                      : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12]'
+                      ? 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
+                      : 'bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)]'
                 }`}
               >
                 {isFull ? 'Full Track' : `${preset}s`}
@@ -295,13 +308,13 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
 
         {/* Fade-in / Fade-out selectors */}
         <div className="flex items-center gap-2 text-xs">
-          <label className="flex items-center gap-1.5 text-zinc-400">
+          <label className="flex items-center gap-1.5 text-[var(--sf-text-secondary)]">
             <span>Fade In</span>
             <select
               id="fade-in-select"
               value={fadeIn}
               onChange={(e) => onChangeFade(Number(e.target.value), fadeOut)}
-              className="bg-white/[0.07] text-zinc-200 rounded-md px-1.5 py-1 border border-white/10 focus:outline-none focus:border-white/30"
+              className="bg-[var(--sf-surface-alt)] text-[var(--sf-text)] rounded-md px-1.5 py-1 border border-[var(--sf-border)] focus:outline-none focus:border-[var(--sf-border-strong)]"
             >
               <option value={0}>Off</option>
               <option value={1}>1s</option>
@@ -309,13 +322,13 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
               <option value={3}>3s</option>
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-zinc-400">
+          <label className="flex items-center gap-1.5 text-[var(--sf-text-secondary)]">
             <span>Out</span>
             <select
               id="fade-out-select"
               value={fadeOut}
               onChange={(e) => onChangeFade(fadeIn, Number(e.target.value))}
-              className="bg-white/[0.07] text-zinc-200 rounded-md px-1.5 py-1 border border-white/10 focus:outline-none focus:border-white/30"
+              className="bg-[var(--sf-surface-alt)] text-[var(--sf-text)] rounded-md px-1.5 py-1 border border-[var(--sf-border)] focus:outline-none focus:border-[var(--sf-border-strong)]"
             >
               <option value={0}>Off</option>
               <option value={1}>1s</option>

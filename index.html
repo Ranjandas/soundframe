@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -18,6 +18,23 @@
     <meta name="apple-mobile-web-app-title" content="SoundFrame" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script>
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('soundframe-theme') || 'system'
+          var isLight =
+            pref === 'light' ||
+            (pref === 'system' &&
+              window.matchMedia('(prefers-color-scheme: light)').matches)
+          var theme = isLight ? 'light' : 'dark'
+          document.documentElement.classList.add(theme)
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', isLight ? '#f4f3ef' : '#0e0f12')
+        } catch (e) {
+          document.documentElement.classList.add('dark')
+        }
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,7 +42,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#0e0f12] text-[#f4f4f5] antialiased selection:bg-amber-500/30 selection:text-amber-100">
+  <body class="bg-[var(--sf-bg)] text-[var(--sf-text)] antialiased selection:bg-amber-500/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

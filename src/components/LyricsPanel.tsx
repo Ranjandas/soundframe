@@ -172,12 +172,12 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
       {/* Header + Master Toggle */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <FileText className="w-3.5 h-3.5 text-zinc-400" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <FileText className="w-3.5 h-3.5 text-[var(--sf-text-secondary)]" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
             Synced Lyrics
           </h2>
           {lyrics.lines.length > 0 && (
-            <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400">
+            <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)]">
               {scriptInfo.label}
             </span>
           )}
@@ -190,11 +190,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           aria-checked={lyrics.enabled}
           onClick={() => onUpdateLyrics({ enabled: !lyrics.enabled })}
           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-            lyrics.enabled ? 'bg-amber-400' : 'bg-white/15'
+            lyrics.enabled ? 'bg-amber-500' : 'bg-[var(--sf-subtle-hover)]'
           }`}
         >
           <span
-            className={`inline-block h-3.5 w-3.5 rounded-full bg-zinc-950 transition-transform ${
+            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
               lyrics.enabled ? 'translate-x-4.5' : 'translate-x-1'
             }`}
           />
@@ -202,7 +202,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
       </div>
 
       {!lyrics.enabled ? (
-        <p className="text-xs text-zinc-500 leading-relaxed">
+        <p className="text-xs text-[var(--sf-text-muted)] leading-relaxed">
           Turn on Synced Lyrics to overlay timed cover lyrics in any language (Latin, Malayalam, Hindi, Tamil, Arabic RTL, Japanese &amp; more) with Tap-to-Sync timing.
         </p>
       ) : (
@@ -219,12 +219,12 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   onClick={() => onUpdateLyrics({ style: opt.id })}
                   className={`p-2.5 rounded-xl text-left border transition-all ${
                     active
-                      ? 'bg-white/[0.10] border-white/30 text-white'
-                      : 'bg-[#171a21] border-white/8 text-zinc-400 hover:text-zinc-200 hover:border-white/16'
+                      ? 'bg-[var(--sf-subtle-hover)] border-[var(--sf-border-strong)] text-[var(--sf-text)]'
+                      : 'bg-[var(--sf-surface-alt)] border-[var(--sf-border)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:border-[var(--sf-border-strong)]'
                   }`}
                 >
                   <p className="text-xs font-semibold">{opt.label}</p>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">{opt.hint}</p>
+                  <p className="text-[11px] text-[var(--sf-text-muted)] mt-0.5">{opt.hint}</p>
                 </button>
               )
             })}
@@ -232,7 +232,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
 
           {/* Font Family & Size */}
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex gap-1 p-1 rounded-xl bg-[#0c0d10] border border-white/8">
+            <div className="inline-flex gap-1 p-1 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
               {(
                 [
                   { id: 'sans', label: 'Sans' },
@@ -246,8 +246,8 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   onClick={() => onUpdateLyrics({ fontStyle: f.id })}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                     lyrics.fontStyle === f.id
-                      ? 'bg-zinc-100 text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
+                      : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)]'
                   }`}
                 >
                   {f.label}
@@ -256,7 +256,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-1">
-              <span className="text-xs text-zinc-400">Size</span>
+              <span className="text-xs text-[var(--sf-text-secondary)]">Size</span>
               <input
                 id="lyric-size-slider"
                 type="range"
@@ -269,7 +269,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 }
                 className="studio-slider flex-1"
               />
-              <span className="font-mono-tabular text-[11px] text-zinc-300 w-9 text-right">
+              <span className="font-mono-tabular text-[11px] text-[var(--sf-text)] w-9 text-right">
                 {Math.round(lyrics.fontScale * 100)}%
               </span>
             </div>
@@ -282,7 +282,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 type="button"
                 id="toggle-paste-lyrics-btn"
                 onClick={() => setPasteOpen((prev) => !prev)}
-                className="text-xs font-medium text-zinc-300 hover:text-white underline underline-offset-4 decoration-white/25"
+                className="text-xs font-medium text-[var(--sf-text)] hover:opacity-80 underline underline-offset-4 decoration-[var(--sf-border-strong)]"
               >
                 {pasteOpen
                   ? 'Hide Paste Box'
@@ -303,7 +303,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   type="button"
                   id="upload-lrc-btn"
                   onClick={() => lrcFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12] border border-white/8 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
                 >
                   <Upload className="w-3 h-3" />
                   <span>Import .LRC</span>
@@ -314,11 +314,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     type="button"
                     id="copy-lrc-btn"
                     onClick={handleCopyLrc}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12] border border-white/8 transition-colors"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
                     title="Copy synced lyrics as LRC"
                   >
                     {copiedLrc ? (
-                      <Check className="w-3 h-3 text-emerald-400" />
+                      <Check className="w-3 h-3 text-emerald-500" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
@@ -329,17 +329,17 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             </div>
 
             {pasteOpen && (
-              <div className="space-y-2 p-3 rounded-xl bg-[#0c0d10] border border-white/10">
+              <div className="space-y-2 p-3 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
                 <textarea
                   id="lyrics-paste-textarea"
                   rows={4}
                   value={rawInput}
                   onChange={(e) => setRawInput(e.target.value)}
                   placeholder="Paste plain lyrics (1 line per row) or [mm:ss.xx] LRC lines in any language…"
-                  className="w-full bg-transparent text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none resize-y leading-relaxed"
+                  className="w-full bg-transparent text-xs text-[var(--sf-text)] placeholder:text-[var(--sf-text-muted)] focus:outline-none resize-y leading-relaxed"
                 />
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/8">
-                  <span className="text-[11px] text-zinc-500">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--sf-border)]">
+                  <span className="text-[11px] text-[var(--sf-text-muted)]">
                     Auto-detects LRC timestamps &amp; script
                   </span>
                   <button
@@ -347,7 +347,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     id="apply-lyrics-btn"
                     disabled={!rawInput.trim()}
                     onClick={handleApplyPasted}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-950 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] hover:bg-[var(--sf-cta-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
                     Load Lyrics
                   </button>
@@ -367,10 +367,10 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   onClick={onToggleSyncMode}
                   className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all ${
                     isSyncMode
-                      ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
+                      ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
                       : hasAudio
-                        ? 'bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] border border-white/12'
-                        : 'bg-white/[0.04] text-zinc-600 cursor-not-allowed'
+                        ? 'bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]'
+                        : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
                   }`}
                 >
                   {isSyncMode
@@ -385,7 +385,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     type="button"
                     onClick={() => handleShiftAll(-0.5)}
                     title="Shift all lines 0.5s earlier"
-                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-white/[0.05] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.1] border border-white/8"
+                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
                   >
                     -0.5s
                   </button>
@@ -393,7 +393,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     type="button"
                     onClick={() => handleShiftAll(0.5)}
                     title="Shift all lines 0.5s later"
-                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-white/[0.05] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.1] border border-white/8"
+                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
                   >
                     +0.5s
                   </button>
@@ -402,9 +402,18 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
 
               {/* Active Tap-to-Sync Studio Banner */}
               {isSyncMode && syncIndex < sortedLines.length && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 space-y-2.5">
+                <div
+                  className="p-3 rounded-xl border space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--sf-badge-amber-bg)',
+                    borderColor: 'var(--sf-badge-amber-border)',
+                  }}
+                >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-amber-200">
+                    <span
+                      className="font-semibold"
+                      style={{ color: 'var(--sf-badge-amber-text)' }}
+                    >
                       Next ({syncIndex + 1}/{sortedLines.length}):
                     </span>
                     {syncIndex > 0 && (
@@ -412,7 +421,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                         type="button"
                         id="undo-sync-tap-btn"
                         onClick={onUndoSyncTap}
-                        className="inline-flex items-center gap-1 text-[11px] text-amber-200/80 hover:text-white"
+                        className="inline-flex items-center gap-1 text-[11px] text-[var(--sf-text)] hover:opacity-80"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Undo tap</span>
@@ -421,7 +430,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   </div>
                   <p
                     dir={detectTextRTL(sortedLines[syncIndex].text) ? 'rtl' : 'ltr'}
-                    className="text-xs font-medium text-white truncate px-2 py-1 rounded-lg bg-black/35"
+                    className="text-xs font-medium text-[var(--sf-text)] truncate px-2 py-1 rounded-lg bg-[var(--sf-surface)] border border-[var(--sf-border)]"
                   >
                     {sortedLines[syncIndex].text}
                   </p>
@@ -448,17 +457,17 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                       key={line.id}
                       className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-xs transition-colors ${
                         isNextToSync
-                          ? 'bg-amber-500/12 border-amber-400/40'
+                          ? 'bg-amber-500/12 border-amber-500/40'
                           : isActive
-                            ? 'bg-white/[0.08] border-white/25'
-                            : 'bg-[#0c0d10] border-white/8'
+                            ? 'bg-[var(--sf-subtle-hover)] border-[var(--sf-border-strong)]'
+                            : 'bg-[var(--sf-input)] border-[var(--sf-border)]'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => onSeek(line.time)}
                         title="Jump preview to this line"
-                        className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md bg-white/[0.07] text-zinc-200 hover:bg-white/[0.15] shrink-0"
+                        className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md bg-[var(--sf-surface)] text-[var(--sf-text)] border border-[var(--sf-border)] hover:opacity-85 shrink-0"
                       >
                         {formatShortTimestamp(line.time)}
                       </button>
@@ -469,7 +478,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                         value={line.text}
                         onChange={(e) => handleEditLineText(line.id, e.target.value)}
                         aria-label={`Lyric line ${i + 1}`}
-                        className="flex-1 min-w-0 bg-transparent text-xs text-zinc-100 focus:outline-none truncate focus:text-clip"
+                        className="flex-1 min-w-0 bg-transparent text-xs text-[var(--sf-text)] focus:outline-none truncate focus:text-clip"
                       />
 
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -477,7 +486,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                           type="button"
                           onClick={() => handleNudgeLine(line.id, -0.2)}
                           title="Nudge 0.2s earlier"
-                          className="px-1 py-0.5 rounded text-[10px] font-mono-tabular text-zinc-500 hover:text-zinc-200 hover:bg-white/10"
+                          className="px-1 py-0.5 rounded text-[10px] font-mono-tabular text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle)]"
                         >
                           -
                         </button>
@@ -485,7 +494,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                           type="button"
                           onClick={() => handleNudgeLine(line.id, 0.2)}
                           title="Nudge 0.2s later"
-                          className="px-1 py-0.5 rounded text-[10px] font-mono-tabular text-zinc-500 hover:text-zinc-200 hover:bg-white/10"
+                          className="px-1 py-0.5 rounded text-[10px] font-mono-tabular text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle)]"
                         >
                           +
                         </button>
@@ -493,7 +502,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                           type="button"
                           onClick={() => handleDeleteLine(line.id)}
                           aria-label={`Delete lyric line ${i + 1}`}
-                          className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-white/10"
+                          className="p-1 rounded text-[var(--sf-text-muted)] hover:text-red-500 hover:bg-[var(--sf-subtle)]"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -507,7 +516,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 type="button"
                 id="add-lyric-line-btn"
                 onClick={handleAddBlankLine}
-                className="w-full py-1.5 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-100 bg-white/[0.03] hover:bg-white/[0.07] border border-dashed border-white/12 flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full py-1.5 rounded-xl text-xs font-medium text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] bg-[var(--sf-subtle)] hover:bg-[var(--sf-subtle-hover)] border border-dashed border-[var(--sf-border)] flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Line</span>

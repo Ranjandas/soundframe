@@ -61,7 +61,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         handleDownload()
       }
     } catch (err) {
-      // Ignore user dismissing the native share sheet
       if (err instanceof DOMException && err.name === 'AbortError') return
       handleDownload()
     }
@@ -71,15 +70,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-[#14161b] border border-white/12 shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
-          <h2 id="export-modal-title" className="text-sm font-semibold text-zinc-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sf-border)]">
+          <h2 id="export-modal-title" className="text-sm font-semibold text-[var(--sf-text)]">
             {isExporting
               ? 'Exporting Video'
               : error
@@ -91,7 +90,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               id="close-export-modal"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle)] transition-colors"
               aria-label="Close modal"
             >
               <X className="w-4 h-4" />
@@ -104,30 +103,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {isExporting && (
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3">
-                <Loader2 className="w-5 h-5 text-amber-400 animate-spin shrink-0" />
+                <Loader2 className="w-5 h-5 text-amber-500 animate-spin shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-zinc-100">
+                  <p className="text-sm font-medium text-[var(--sf-text)]">
                     {progress ? PHASE_LABELS[progress.phase] : 'Starting export…'}
                   </p>
                   {progress?.currentFrame && progress?.totalFrames && (
-                    <p className="text-xs font-mono-tabular text-zinc-400 mt-0.5">
+                    <p className="text-xs font-mono-tabular text-[var(--sf-text-secondary)] mt-0.5">
                       Frame {progress.currentFrame} / {progress.totalFrames}
                     </p>
                   )}
                 </div>
-                <span className="text-sm font-mono-tabular font-semibold text-zinc-100">
+                <span className="text-sm font-mono-tabular font-semibold text-[var(--sf-text)]">
                   {progress?.percent ?? 0}%
                 </span>
               </div>
 
-              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-[var(--sf-subtle-hover)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-amber-400 transition-all duration-150"
+                  className="h-full rounded-full bg-amber-500 transition-all duration-150"
                   style={{ width: `${progress?.percent ?? 2}%` }}
                 />
               </div>
 
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-[var(--sf-text-muted)]">
                 Rendering locally on your device — no files leave your browser.
               </p>
 
@@ -136,7 +135,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   type="button"
                   id="cancel-export-btn"
                   onClick={onCancel}
-                  className="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.07] hover:bg-white/[0.12] text-zinc-200 transition-colors"
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--sf-subtle)] hover:bg-[var(--sf-subtle-hover)] text-[var(--sf-text)] transition-colors"
                 >
                   Cancel Export
                 </button>
@@ -146,15 +145,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {error && !isExporting && (
             <div className="space-y-4">
-              <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200">
-                <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-200">
+                <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                 <p className="text-xs leading-relaxed">{error}</p>
               </div>
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-xs font-medium bg-zinc-100 text-zinc-950 hover:bg-white"
+                  className="px-4 py-2 rounded-xl text-xs font-medium bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] hover:bg-[var(--sf-cta-hover)]"
                 >
                   Back to Editor
                 </button>
@@ -164,7 +163,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {result && !isExporting && !error && (
             <div className="space-y-4">
-              <div className="rounded-xl overflow-hidden bg-black border border-white/10 flex items-center justify-center max-h-[46vh]">
+              <div className="rounded-xl overflow-hidden bg-black border border-[var(--sf-border)] flex items-center justify-center max-h-[46vh]">
                 <video
                   src={result.url}
                   controls
@@ -174,8 +173,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
-                <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+              <div className="flex items-center justify-between text-xs text-[var(--sf-text-secondary)] px-1">
+                <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
                   <CheckCircle2 className="w-4 h-4" />
                   {result.mimeType.includes('mp4') ? 'H.264 MP4 Ready' : 'WebM Ready'}
                 </span>
@@ -185,7 +184,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
 
               {result.usedFallback && !result.mimeType.includes('mp4') && (
-                <p className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                <p
+                  className="text-[11px] rounded-lg px-3 py-2 border"
+                  style={{
+                    backgroundColor: 'var(--sf-badge-amber-bg)',
+                    color: 'var(--sf-badge-amber-text)',
+                    borderColor: 'var(--sf-badge-amber-border)',
+                  }}
+                >
                   Your browser lacked WebCodecs H.264 encoding, so this exported as WebM. For direct Instagram MP4 export, open SoundFrame in Chrome, Edge, or Safari.
                 </p>
               )}
@@ -195,7 +201,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   type="button"
                   id="download-video-btn"
                   onClick={handleDownload}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 text-zinc-950 font-semibold text-sm hover:bg-white transition-colors"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] font-semibold text-sm hover:bg-[var(--sf-cta-hover)] transition-colors"
                 >
                   <Download className="w-4 h-4" />
                   Download MP4
@@ -206,7 +212,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     type="button"
                     id="share-video-btn"
                     onClick={handleShare}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.08] text-zinc-100 font-medium text-sm hover:bg-white/[0.14] border border-white/10 transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--sf-subtle)] text-[var(--sf-text)] font-medium text-sm hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
                   >
                     <Share2 className="w-4 h-4" />
                     Share / Save
