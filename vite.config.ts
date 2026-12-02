@@ -1,10 +1,52 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+function runGit(cmd: string): string {
+  try {
+    return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return ''
+  }
+}
+
+function resolveReleaseMetadata() {
+  const pkg = JSON.parse(
+    readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+  ) as { version: string }
+
+  const envVersion = process.env.VITE_APP_VERSION?.trim()
+  const refTag =
+    process.env.GITHUB_REF_TYPE === 'tag'
+      ? process.env.GITHUB_REF_NAME?.trim()
+      : ''
+  const exactGitTag = runGit('git describe --tags --exact-match')
+  const version = envVersion || refTag || exactGitTag || `v${pkg.version}-dev`
+
+  const releaseDate =
+    process.env.VITE_APP_RELEASE_DATE?.trim() ||
+    runGit('git log -1 --format=%cs') ||
+    new Date().toISOString().slice(0, 10)
+
+  const commit = runGit('git rev-parse --short HEAD') || 'local'
+
+  return { version, releaseDate, commit }
+}
+
+const releaseMeta = resolveReleaseMetadata()
+
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(releaseMeta.version),
+    __APP_RELEASE_DATE__: JSON.stringify(releaseMeta.releaseDate),
+    __APP_COMMIT__: JSON.stringify(releaseMeta.commit),
+  },
   plugins: [
     react(),
     tailwindcss(),
