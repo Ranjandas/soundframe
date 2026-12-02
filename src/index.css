@@ -1,23 +1,84 @@
 @import "tailwindcss";
 
-:root {
-  --bg-canvas: #0c0d10;
-  --bg-surface: #14161b;
-  --bg-elevated: #1c1f26;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --accent: #f59e0b;
+:root,
+html.dark {
+  color-scheme: dark;
+  --sf-bg: #0c0d10;
+  --sf-header: rgba(12, 13, 16, 0.85);
+  --sf-panel: #111318;
+  --sf-surface: #14161b;
+  --sf-surface-alt: #181b22;
+  --sf-surface-hover: #1e222b;
+  --sf-input: #0c0d10;
+  --sf-subtle: rgba(255, 255, 255, 0.06);
+  --sf-subtle-hover: rgba(255, 255, 255, 0.12);
+  --sf-border: rgba(255, 255, 255, 0.09);
+  --sf-border-strong: rgba(255, 255, 255, 0.24);
+  --sf-text: #f4f4f5;
+  --sf-text-secondary: #a1a1aa;
+  --sf-text-muted: #71717a;
+  --sf-cta-bg: #f4f4f5;
+  --sf-cta-hover: #ffffff;
+  --sf-cta-text: #09090b;
+  --sf-stage-glow: rgba(255, 255, 255, 0.035);
+  --sf-waveform-bg: #0e1014;
+  --sf-waveform-idle: rgba(255, 255, 255, 0.16);
+  --sf-waveform-curtain: rgba(0, 0, 0, 0.56);
+  --sf-waveform-fade: rgba(12, 13, 16, 0.72);
+  --sf-playhead: #ffffff;
+  --sf-lyric-tick: rgba(255, 255, 255, 0.72);
+  --sf-slider-track: rgba(255, 255, 255, 0.14);
+  --sf-slider-thumb: #f4f4f5;
+  --sf-slider-thumb-border: #0c0d10;
+  --sf-scroll-thumb: rgba(255, 255, 255, 0.14);
+  --sf-scroll-thumb-hover: rgba(255, 255, 255, 0.24);
+  --sf-badge-amber-bg: rgba(245, 158, 11, 0.15);
+  --sf-badge-amber-text: #fcd34d;
+  --sf-badge-amber-border: rgba(245, 158, 11, 0.30);
+}
+
+html.light {
+  color-scheme: light;
+  --sf-bg: #f2f1ec;
+  --sf-header: rgba(250, 249, 246, 0.88);
+  --sf-panel: #fbfaf8;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f3f2ee;
+  --sf-surface-hover: #e9e7e1;
+  --sf-input: #ecebe5;
+  --sf-subtle: rgba(24, 24, 27, 0.055);
+  --sf-subtle-hover: rgba(24, 24, 27, 0.11);
+  --sf-border: rgba(24, 24, 27, 0.11);
+  --sf-border-strong: rgba(24, 24, 27, 0.32);
+  --sf-text: #18181b;
+  --sf-text-secondary: #52525b;
+  --sf-text-muted: #71717a;
+  --sf-cta-bg: #18181b;
+  --sf-cta-hover: #27272a;
+  --sf-cta-text: #fafafa;
+  --sf-stage-glow: rgba(24, 24, 27, 0.03);
+  --sf-waveform-bg: #e7e5df;
+  --sf-waveform-idle: rgba(24, 24, 27, 0.22);
+  --sf-waveform-curtain: rgba(24, 24, 27, 0.22);
+  --sf-waveform-fade: rgba(231, 229, 223, 0.82);
+  --sf-playhead: #18181b;
+  --sf-lyric-tick: rgba(24, 24, 27, 0.65);
+  --sf-slider-track: rgba(24, 24, 27, 0.16);
+  --sf-slider-thumb: #18181b;
+  --sf-slider-thumb-border: #ffffff;
+  --sf-scroll-thumb: rgba(24, 24, 27, 0.16);
+  --sf-scroll-thumb-hover: rgba(24, 24, 27, 0.28);
+  --sf-badge-amber-bg: rgba(217, 119, 6, 0.12);
+  --sf-badge-amber-text: #b45309;
+  --sf-badge-amber-border: rgba(217, 119, 6, 0.28);
 }
 
 @layer base {
   html,
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--sf-bg);
+    color: var(--sf-text);
     overscroll-behavior-y: none;
   }
 
@@ -33,7 +94,7 @@ input[type='range'].studio-slider {
   appearance: none;
   height: 5px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--sf-slider-track);
   outline: none;
   cursor: pointer;
 }
@@ -44,24 +105,23 @@ input[type='range'].studio-slider::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #f4f4f5;
-  border: 2px solid #0c0d10;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  background: var(--sf-slider-thumb);
+  border: 2px solid var(--sf-slider-thumb-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease;
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb:hover {
   transform: scale(1.12);
-  background: #ffffff;
 }
 
 input[type='range'].studio-slider::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #f4f4f5;
-  border: 2px solid #0c0d10;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  background: var(--sf-slider-thumb);
+  border: 2px solid var(--sf-slider-thumb-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transition: transform 0.12s ease;
 }
 
@@ -74,11 +134,11 @@ input[type='range'].studio-slider::-moz-range-thumb {
   background: transparent;
 }
 .studio-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--sf-scroll-thumb);
   border-radius: 9999px;
 }
 .studio-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--sf-scroll-thumb-hover);
 }
 
 /* Safe area bottom padding for installed mobile PWA */

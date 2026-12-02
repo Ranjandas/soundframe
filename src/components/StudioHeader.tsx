@@ -1,15 +1,33 @@
 import React from 'react'
-import { Download, Info, Smartphone, Sparkles } from 'lucide-react'
+import {
+  BookOpen,
+  Download,
+  Info,
+  Monitor,
+  Moon,
+  Smartphone,
+  Sparkles,
+  Sun,
+} from 'lucide-react'
+import type { ThemePreference } from '../lib/theme'
 
 interface StudioHeaderProps {
   canExport: boolean
   isExporting: boolean
   isLoadingDemo: boolean
   canInstallPwa: boolean
+  themePreference: ThemePreference
+  onCycleTheme: () => void
   onLoadDemo: () => void
   onInstallPwa: () => void
   onExport: () => void
   onOpenAbout: () => void
+}
+
+const THEME_LABELS: Record<ThemePreference, string> = {
+  system: 'Theme: System (click to switch to Light)',
+  light: 'Theme: Light (click to switch to Dark)',
+  dark: 'Theme: Dark (click to switch to System)',
 }
 
 export const StudioHeader: React.FC<StudioHeaderProps> = ({
@@ -17,13 +35,22 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   isExporting,
   isLoadingDemo,
   canInstallPwa,
+  themePreference,
+  onCycleTheme,
   onLoadDemo,
   onInstallPwa,
   onExport,
   onOpenAbout,
 }) => {
+  const ThemeIcon =
+    themePreference === 'light'
+      ? Sun
+      : themePreference === 'dark'
+        ? Moon
+        : Monitor
+
   return (
-    <header className="sticky top-0 z-30 h-14 px-4 lg:px-6 flex items-center justify-between border-b border-white/8 bg-[#0c0d10]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 h-14 px-3.5 sm:px-4 lg:px-6 flex items-center justify-between border-b border-[var(--sf-border)] bg-[var(--sf-header)] backdrop-blur-md">
       {/* Brand + Version / About trigger */}
       <div className="flex items-center gap-2.5 min-w-0">
         <img
@@ -33,7 +60,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
         />
         <div className="leading-tight min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-[15px] font-bold tracking-tight text-zinc-100">
+            <h1 className="text-[15px] font-bold tracking-tight text-[var(--sf-text)]">
               SoundFrame
             </h1>
             <button
@@ -42,28 +69,50 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
               onClick={onOpenAbout}
               title={`About SoundFrame ${__APP_VERSION__}`}
               aria-label={`About SoundFrame ${__APP_VERSION__}`}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono-tabular font-medium bg-white/[0.06] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.12] border border-white/8 transition-colors"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono-tabular font-medium bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
             >
               <Info className="w-3 h-3 shrink-0" />
               <span className="hidden sm:inline">{__APP_VERSION__}</span>
             </button>
           </div>
-          <p className="hidden sm:block text-[11px] text-zinc-500">
+          <p className="hidden sm:block text-[11px] text-[var(--sf-text-muted)]">
             Instagram Music Video Studio
           </p>
         </div>
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <a
+          id="header-docs-link"
+          href="./docs/"
+          title="Open SoundFrame Documentation"
+          aria-label="Open SoundFrame Documentation"
+          className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Docs</span>
+        </a>
+
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          onClick={onCycleTheme}
+          title={THEME_LABELS[themePreference]}
+          aria-label={THEME_LABELS[themePreference]}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
+        >
+          <ThemeIcon className="w-3.5 h-3.5" />
+        </button>
+
         <button
           type="button"
           id="load-demo-btn"
           disabled={isLoadingDemo}
           onClick={onLoadDemo}
-          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors disabled:opacity-50"
         >
-          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
           <span className="hidden sm:inline">
             {isLoadingDemo ? 'Loading…' : 'Try Demo'}
           </span>
@@ -76,7 +125,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             id="install-pwa-btn"
             onClick={onInstallPwa}
             aria-label="Install SoundFrame app"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/8 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
             title="Install SoundFrame as an offline app"
           >
             <Smartphone className="w-3.5 h-3.5" />
@@ -92,8 +141,8 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           onClick={onExport}
           className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
             canExport && !isExporting
-              ? 'bg-zinc-100 text-zinc-950 hover:bg-white active:scale-[0.98] shadow-sm'
-              : 'bg-white/10 text-zinc-500 cursor-not-allowed'
+              ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] hover:bg-[var(--sf-cta-hover)] active:scale-[0.98] shadow-sm'
+              : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] cursor-not-allowed'
           }`}
         >
           <Download className="w-3.5 h-3.5" />

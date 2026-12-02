@@ -12,6 +12,7 @@ import {
   ensureScriptFontsLoaded,
   parseLyricsInput,
 } from './lib/lyricsUtils'
+import { useThemePreference } from './lib/theme'
 import { exportMusicVideo, type ExportProgress } from './lib/videoExporter'
 import type {
   ExportResult,
@@ -60,6 +61,7 @@ function cleanTitleFromFilename(filename: string): string {
 }
 
 export default function App() {
+  const { preference: themePreference, cycleTheme } = useThemePreference()
   const [config, setConfig] = useState<ProjectConfig>(DEFAULT_CONFIG)
   const [audio, setAudio] = useState<LoadedAudio | null>(null)
   const [image, setImage] = useState<LoadedImage | null>(null)
@@ -688,13 +690,15 @@ export default function App() {
         if (e.currentTarget === e.target) setIsDragOver(false)
       }}
       onDrop={handleDrop}
-      className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#0c0d10] text-zinc-100"
+      className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[var(--sf-bg)] text-[var(--sf-text)]"
     >
       <StudioHeader
         canExport={canExport}
         isExporting={isExporting}
         isLoadingDemo={isLoadingDemo}
         canInstallPwa={Boolean(installPrompt)}
+        themePreference={themePreference}
+        onCycleTheme={cycleTheme}
         onLoadDemo={handleLoadDemo}
         onInstallPwa={handleInstallPwa}
         onExport={handleStartExport}
@@ -702,12 +706,12 @@ export default function App() {
       />
 
       {toastError && (
-        <div className="mx-4 mt-3 lg:mx-6 px-4 py-2.5 rounded-xl bg-red-500/12 border border-red-500/25 text-xs text-red-200 flex items-center justify-between shrink-0">
+        <div className="mx-4 mt-3 lg:mx-6 px-4 py-2.5 rounded-xl bg-red-500/12 border border-red-500/25 text-xs text-red-600 dark:text-red-200 flex items-center justify-between shrink-0">
           <span>{toastError}</span>
           <button
             type="button"
             onClick={() => setToastError(null)}
-            className="text-red-300 hover:text-white ml-4 font-medium"
+            className="text-red-600 dark:text-red-300 hover:opacity-80 ml-4 font-medium"
           >
             Dismiss
           </button>
@@ -719,7 +723,11 @@ export default function App() {
         {/* Left / Top: Live Interactive Canvas Stage */}
         <section
           aria-label="Live video preview"
-          className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.035),_transparent_65%)] overflow-hidden"
+          className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
+          style={{
+            background:
+              'radial-gradient(ellipse at top, var(--sf-stage-glow), transparent 65%)',
+          }}
         >
           <PreviewStage
             config={config}
@@ -763,12 +771,12 @@ export default function App() {
 
       {/* Full-window Drop Overlay */}
       {isDragOver && (
-        <div className="fixed inset-0 z-40 pointer-events-none bg-black/70 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="rounded-2xl border-2 border-dashed border-amber-400/70 bg-[#14161b]/95 px-10 py-8 text-center">
-            <p className="text-base font-semibold text-zinc-100">
+        <div className="fixed inset-0 z-40 pointer-events-none bg-black/55 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="rounded-2xl border-2 border-dashed border-amber-500/70 bg-[var(--sf-surface)] px-10 py-8 text-center shadow-2xl">
+            <p className="text-base font-semibold text-[var(--sf-text)]">
               Drop your photo, audio, or .LRC lyrics file
             </p>
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="text-xs text-[var(--sf-text-secondary)] mt-1">
               Supports JPG, PNG, WebP, MP3, WAV, M4A, OGG, FLAC &amp; .LRC
             </p>
           </div>

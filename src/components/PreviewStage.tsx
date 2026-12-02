@@ -180,7 +180,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
     <div className="flex flex-col items-center justify-between gap-4 w-full">
       {/* Aspect Ratio Selector Pill */}
       <div
-        className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#14161b] border border-white/10"
+        className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-sm"
         role="tablist"
         aria-label="Instagram aspect ratio"
       >
@@ -197,14 +197,14 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               onClick={() => onChangeAspect(id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 active
-                  ? 'bg-zinc-100 text-zinc-950 shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
+                  ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] shadow-sm'
+                  : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle)]'
               }`}
             >
               <span>{item.label}</span>
               <span
                 className={`hidden sm:inline ml-1.5 font-mono-tabular text-[10px] ${
-                  active ? 'text-zinc-600' : 'text-zinc-500'
+                  active ? 'opacity-70' : 'text-[var(--sf-text-muted)]'
                 }`}
               >
                 {item.sublabel}
@@ -217,7 +217,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
       {/* Live Video Canvas Stage */}
       <div className="relative flex items-center justify-center w-full">
         <div
-          className="relative rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-white/12 bg-[#121318] transition-all duration-200"
+          className="relative rounded-2xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.34)] ring-1 ring-black/15 bg-[#121318] transition-all duration-200"
           style={{
             aspectRatio: `${preset.width} / ${preset.height}`,
             height:
@@ -248,7 +248,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
           {/* Subtle focal-point drag hint on hover or while dragging */}
           {image && (
             <div
-              className={`pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] text-zinc-200 transition-opacity ${
+              className={`pointer-events-none absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] text-zinc-100 transition-opacity ${
                 isDraggingPhoto ? 'opacity-100' : 'opacity-65'
               }`}
             >
@@ -260,7 +260,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
       </div>
 
       {/* Live Playback Transport Bar */}
-      <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#14161b] border border-white/10 w-full max-w-md justify-between">
+      <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-sm w-full max-w-md justify-between">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -269,8 +269,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             onClick={onTogglePlay}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
               audio
-                ? 'bg-zinc-100 text-zinc-950 hover:bg-white active:scale-95'
-                : 'bg-white/10 text-zinc-500 cursor-not-allowed'
+                ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] hover:bg-[var(--sf-cta-hover)] active:scale-95'
+                : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] cursor-not-allowed'
             }`}
             aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
           >
@@ -288,8 +288,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             onClick={onRestart}
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
               audio
-                ? 'text-zinc-300 hover:text-white hover:bg-white/10'
-                : 'text-zinc-600 cursor-not-allowed'
+                ? 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle)]'
+                : 'text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
             }`}
             aria-label="Restart from clip start"
             title="Restart clip"
@@ -301,26 +301,28 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
         <div className="flex items-center gap-2 text-xs font-mono-tabular">
           {audio ? (
             <>
-              <span className="text-zinc-100 font-medium">
+              <span className="text-[var(--sf-text)] font-medium">
                 {formatTime(
                   config.timestampMode === 'track'
                     ? config.trimStart + clipElapsed
                     : clipElapsed,
                 )}
               </span>
-              <span className="text-zinc-600">/</span>
-              <span className="text-zinc-400">
+              <span className="text-[var(--sf-text-muted)]">/</span>
+              <span className="text-[var(--sf-text-secondary)]">
                 {formatTime(
                   config.timestampMode === 'track' ? config.trimEnd : clipDuration,
                 )}
               </span>
             </>
           ) : (
-            <span className="text-zinc-500 font-sans">Upload audio to preview</span>
+            <span className="text-[var(--sf-text-muted)] font-sans">
+              Upload audio to preview
+            </span>
           )}
         </div>
 
-        <span className="text-[11px] font-mono-tabular text-zinc-500">
+        <span className="text-[11px] font-mono-tabular text-[var(--sf-text-muted)]">
           {config.fps} fps
         </span>
       </div>
