@@ -5,6 +5,7 @@ import {
   Info,
   Monitor,
   Moon,
+  Settings,
   Smartphone,
   Sparkles,
   Sun,
@@ -22,6 +23,7 @@ interface StudioHeaderProps {
   onInstallPwa: () => void
   onExport: () => void
   onOpenAbout: () => void
+  onOpenSettings: () => void
 }
 
 const THEME_LABELS: Record<ThemePreference, string> = {
@@ -41,6 +43,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   onInstallPwa,
   onExport,
   onOpenAbout,
+  onOpenSettings,
 }) => {
   const ThemeIcon =
     themePreference === 'light'
@@ -103,6 +106,17 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
         >
           <ThemeIcon className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          id="open-settings-btn"
+          onClick={onOpenSettings}
+          title="Studio Settings & Defaults"
+          aria-label="Studio Settings"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
+        >
+          <Settings className="w-3.5 h-3.5" />
         </button>
 
         <button
