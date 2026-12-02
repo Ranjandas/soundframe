@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -47,6 +48,14 @@ export default defineConfig({
     __APP_RELEASE_DATE__: JSON.stringify(releaseMeta.releaseDate),
     __APP_COMMIT__: JSON.stringify(releaseMeta.commit),
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        docs: resolve(import.meta.dirname, 'docs/index.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -87,6 +96,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff2}'],
         cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/\/docs(\/|$)/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
