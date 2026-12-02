@@ -8,6 +8,7 @@ import {
   Music,
   RotateCcw,
   Scissors,
+  Settings,
   SlidersHorizontal,
   Sparkles,
   Type,
@@ -44,6 +45,7 @@ interface InspectorPanelProps {
   onToggleSyncMode: () => void
   onStampSyncLine: () => void
   onUndoSyncTap: () => void
+  onOpenSettings: () => void
   onExport: () => void
 }
 
@@ -68,6 +70,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onToggleSyncMode,
   onStampSyncLine,
   onUndoSyncTap,
+  onOpenSettings,
   onExport,
 }) => {
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -472,39 +475,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
           </div>
 
-          {/* Progress Bar Timestamp Mode */}
-          <div className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
-              Progress Bar Timestamps
-            </h2>
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
-              <button
-                type="button"
-                id="timestamp-mode-clip"
-                onClick={() => onUpdateConfig({ timestampMode: 'clip' })}
-                className={`py-1.5 px-2.5 rounded-lg text-xs font-medium transition-colors ${
-                  config.timestampMode === 'clip'
-                    ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
-                    : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)]'
-                }`}
-              >
-                Clip Time (0:00)
-              </button>
-              <button
-                type="button"
-                id="timestamp-mode-track"
-                onClick={() => onUpdateConfig({ timestampMode: 'track' })}
-                className={`py-1.5 px-2.5 rounded-lg text-xs font-medium transition-colors ${
-                  config.timestampMode === 'track'
-                    ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
-                    : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)]'
-                }`}
-              >
-                Original Song Time
-              </button>
-            </div>
-          </div>
-
           {/* Photo Framing Controls */}
           <div className="space-y-2.5 pt-2 border-t border-[var(--sf-border)]">
             <div className="flex items-center justify-between">
@@ -608,34 +578,22 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
         {/* 4. EXPORT SECTION */}
         <section className={`p-5 space-y-4 ${sectionVisible('export')}`}>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
               Export Video
             </h2>
-            <span className="font-mono-tabular text-[11px] text-[var(--sf-text-muted)]">
-              {preset.width}×{preset.height} · H.264 MP4
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-[var(--sf-text-secondary)]">Frame Rate</span>
-            <div className="inline-flex gap-1 p-1 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
-              {([30, 60] as const).map((fps) => (
-                <button
-                  key={fps}
-                  type="button"
-                  id={`fps-btn-${fps}`}
-                  onClick={() => onUpdateConfig({ fps })}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium font-mono-tabular transition-colors ${
-                    config.fps === fps
-                      ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
-                      : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)]'
-                  }`}
-                >
-                  {fps} fps
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              id="inspector-settings-link"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1 font-mono-tabular text-[11px] text-[var(--sf-text-muted)] hover:text-[var(--sf-text)] transition-colors"
+              title="Adjust FPS, timestamp mode & defaults in Settings"
+            >
+              <span>
+                {preset.width}×{preset.height} · {config.fps} fps
+              </span>
+              <Settings className="w-3 h-3" />
+            </button>
           </div>
 
           <button

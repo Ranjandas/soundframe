@@ -3,6 +3,7 @@ import { AboutModal } from './components/AboutModal'
 import { ExportModal } from './components/ExportModal'
 import { InspectorPanel } from './components/InspectorPanel'
 import { PreviewStage } from './components/PreviewStage'
+import { SettingsModal } from './components/SettingsModal'
 import { StudioHeader } from './components/StudioHeader'
 import { extractPaletteFromImage } from './lib/colorExtract'
 import { createDemoAudioBuffer } from './lib/demoAudio'
@@ -12,6 +13,16 @@ import {
   ensureScriptFontsLoaded,
   parseLyricsInput,
 } from './lib/lyricsUtils'
+import {
+  buildInitialProjectConfig,
+  clearUserPreferences,
+  extractRememberedPatch,
+  FACTORY_PREFERENCES,
+  loadUserPreferences,
+  resolveDefaultClipEnd,
+  saveUserPreferences,
+  type UserPreferences,
+} from './lib/preferences'
 import { useThemePreference } from './lib/theme'
 import { exportMusicVideo, type ExportProgress } from './lib/videoExporter'
 import type {
@@ -27,31 +38,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-const DEFAULT_CONFIG: ProjectConfig = {
-  aspectRatio: '4:5',
-  template: 'streaming',
-  visualizerStyle: 'bars',
-  useAutoAccent: true,
-  manualAccent: '#f59e0b',
-  framing: { zoom: 1, offsetX: 0, offsetY: 0 },
-  showTrackText: true,
-  title: 'Golden Hour Waves',
-  artist: 'SoundFrame Studio',
-  trimStart: 0,
-  trimEnd: 24,
-  fadeIn: 0,
-  fadeOut: 1,
-  timestampMode: 'clip',
-  fps: 30,
-  lyrics: {
-    enabled: false,
-    style: 'line-focus',
-    fontStyle: 'sans',
-    fontScale: 1.0,
-    lines: [],
-  },
-}
-
 function cleanTitleFromFilename(filename: string): string {
   return filename
     .replace(/\.[^/.]+$/, '')
@@ -61,8 +47,17 @@ function cleanTitleFromFilename(filename: string): string {
 }
 
 export default function App() {
-  const { preference: themePreference, cycleTheme } = useThemePreference()
-  const [config, setConfig] = useState<ProjectConfig>(DEFAULT_CONFIG)
+  const {
+    preference: themePreference,
+    setPreference: setThemePreference,
+    cycleTheme,
+  } = useThemePreference()
+  const [preferences, setPreferences] = useState<UserPreferences>(() =>
+    loadUserPreferences(),
+  )
+  const [config, setConfig] = useState<ProjectConfig>(() =>
+    buildInitialProjectConfig(loadUserPreferences()),
+  )
   const [audio, setAudio] = useState<LoadedAudio | null>(null)
   const [image, setImage] = useState<LoadedImage | null>(null)
   const [isDecodingAudio, setIsDecodingAudio] = useState(false)
@@ -86,8 +81,9 @@ export default function App() {
   const playStartCtxTimeRef = useRef(0)
   const playStartOffsetRef = useRef(0)
 
-  // Export & About modals
+  // Export, Settings & About modals
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null)
@@ -378,6 +374,8 @@ export default function App() {
       setToastError(null)
       stopPlaybackNode()
       setIsPlaying(false)
+      setIsSyncMode(false)
+      setSyncIndex(0)
 
       try {
         const arrayBuffer = await file.arrayBuffer()
@@ -393,21 +391,30 @@ export default function App() {
         }
         setAudio(loaded)
 
-        // Default to up to 30s highlight for long tracks, or full track if <= 60s
-        const defaultEnd =
-          decoded.duration > 60 ? 30 : decoded.duration
+        const defaultEnd = resolveDefaultClipEnd(
+          decoded.duration,
+          preferences.defaultClipLength,
+        )
         playbackTimeRef.current = 0
         setDisplayTime(0)
 
-        setConfig((prev) => ({
-          ...prev,
-          trimStart: 0,
-          trimEnd: defaultEnd,
-          title:
-            prev.title === DEFAULT_CONFIG.title || !prev.title
-              ? cleanTitleFromFilename(file.name)
-              : prev.title,
-        }))
+        setConfig((prev) => {
+          const next: ProjectConfig = {
+            ...prev,
+            trimStart: 0,
+            trimEnd: defaultEnd,
+            fadeIn: preferences.defaultFadeIn,
+            fadeOut: preferences.defaultFadeOut,
+            title: cleanTitleFromFilename(file.name),
+            artist: preferences.defaultArtist.trim(),
+            lyrics: {
+              ...prev.lyrics,
+              lines: [],
+            },
+          }
+          latestConfigRef.current = next
+          return next
+        })
       } catch {
         setToastError(
           'Could not decode that audio file. Please try MP3, WAV, M4A, or OGG.',
@@ -416,8 +423,79 @@ export default function App() {
         setIsDecodingAudio(false)
       }
     },
-    [getAudioContext, stopPlaybackNode],
+    [
+      getAudioContext,
+      stopPlaybackNode,
+      preferences.defaultClipLength,
+      preferences.defaultFadeIn,
+      preferences.defaultFadeOut,
+      preferences.defaultArtist,
+    ],
   )
+
+  // Persist style & export settings automatically when Remember Settings is enabled
+  useEffect(() => {
+    const merged: UserPreferences = preferences.rememberSettings
+      ? { ...preferences, ...extractRememberedPatch(config) }
+      : preferences
+    saveUserPreferences(merged)
+  }, [preferences, config])
+
+  const handleUpdatePreferences = useCallback(
+    (patch: Partial<UserPreferences>) => {
+      setPreferences((prev) => ({ ...prev, ...patch }))
+
+      // Keep active song fades and artist in sync when updated inside Settings
+      const configPatch: Partial<ProjectConfig> = {}
+      if (patch.defaultFadeIn !== undefined) {
+        configPatch.fadeIn = patch.defaultFadeIn
+      }
+      if (patch.defaultFadeOut !== undefined) {
+        configPatch.fadeOut = patch.defaultFadeOut
+      }
+      if (
+        patch.defaultArtist !== undefined &&
+        (!config.artist.trim() ||
+          config.artist === 'SoundFrame Studio' ||
+          config.artist === preferences.defaultArtist)
+      ) {
+        configPatch.artist = patch.defaultArtist.trim()
+      }
+      if (Object.keys(configPatch).length > 0) {
+        handleUpdateConfig(configPatch)
+      }
+    },
+    [config.artist, preferences.defaultArtist, handleUpdateConfig],
+  )
+
+  const handleResetDefaults = useCallback(() => {
+    clearUserPreferences()
+    setPreferences({ ...FACTORY_PREFERENCES })
+    setThemePreference('system')
+    setConfig((prev) => {
+      const next: ProjectConfig = {
+        ...prev,
+        aspectRatio: FACTORY_PREFERENCES.aspectRatio,
+        template: FACTORY_PREFERENCES.template,
+        visualizerStyle: FACTORY_PREFERENCES.visualizerStyle,
+        useAutoAccent: FACTORY_PREFERENCES.useAutoAccent,
+        manualAccent: FACTORY_PREFERENCES.manualAccent,
+        showTrackText: FACTORY_PREFERENCES.showTrackText,
+        fadeIn: FACTORY_PREFERENCES.defaultFadeIn,
+        fadeOut: FACTORY_PREFERENCES.defaultFadeOut,
+        timestampMode: FACTORY_PREFERENCES.timestampMode,
+        fps: FACTORY_PREFERENCES.fps,
+        lyrics: {
+          ...prev.lyrics,
+          style: FACTORY_PREFERENCES.lyricsStyle,
+          fontStyle: FACTORY_PREFERENCES.lyricsFontStyle,
+          fontScale: FACTORY_PREFERENCES.lyricsFontScale,
+        },
+      }
+      latestConfigRef.current = next
+      return next
+    })
+  }, [setThemePreference])
 
   const handleLoadDemo = useCallback(async () => {
     setIsLoadingDemo(true)
@@ -666,7 +744,7 @@ export default function App() {
           e.target instanceof HTMLSelectElement
         )
       ) {
-        if (audio && !exportOpen && !aboutOpen) {
+        if (audio && !exportOpen && !aboutOpen && !settingsOpen) {
           e.preventDefault()
           if (isSyncMode) {
             handleStampSyncLine()
@@ -678,7 +756,15 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audio, exportOpen, aboutOpen, isSyncMode, handleStampSyncLine, handleTogglePlay])
+  }, [
+    audio,
+    exportOpen,
+    aboutOpen,
+    settingsOpen,
+    isSyncMode,
+    handleStampSyncLine,
+    handleTogglePlay,
+  ])
 
   return (
     <div
@@ -703,6 +789,7 @@ export default function App() {
         onInstallPwa={handleInstallPwa}
         onExport={handleStartExport}
         onOpenAbout={() => setAboutOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       {toastError && (
@@ -765,6 +852,7 @@ export default function App() {
           onToggleSyncMode={handleToggleSyncMode}
           onStampSyncLine={handleStampSyncLine}
           onUndoSyncTap={handleUndoSyncTap}
+          onOpenSettings={() => setSettingsOpen(true)}
           onExport={handleStartExport}
         />
       </main>
@@ -792,6 +880,23 @@ export default function App() {
         error={exportError}
         onCancel={handleCancelExport}
         onClose={() => setExportOpen(false)}
+      />
+
+      {/* Studio Settings & Defaults Dialog */}
+      <SettingsModal
+        isOpen={settingsOpen}
+        preferences={preferences}
+        themePreference={themePreference}
+        timestampMode={config.timestampMode}
+        fps={config.fps}
+        onUpdatePreferences={handleUpdatePreferences}
+        onChangeTheme={setThemePreference}
+        onChangeTimestampMode={(timestampMode) =>
+          handleUpdateConfig({ timestampMode })
+        }
+        onChangeFps={(fps) => handleUpdateConfig({ fps })}
+        onResetDefaults={handleResetDefaults}
+        onClose={() => setSettingsOpen(false)}
       />
 
       {/* About SoundFrame Dialog */}

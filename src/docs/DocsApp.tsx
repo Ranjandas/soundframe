@@ -13,6 +13,7 @@ import {
   Monitor,
   Moon,
   Scissors,
+  Settings,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { id: 'eq-color', label: 'EQ & Color Engine', icon: AudioLines },
   { id: 'lyrics', label: 'Synced Lyrics', icon: FileText },
   { id: 'languages', label: 'Languages & Fonts', icon: Globe },
+  { id: 'settings', label: 'Settings & Defaults', icon: Settings },
   { id: 'pwa-install', label: 'Install as App', icon: Smartphone },
   { id: 'export-privacy', label: 'Export & Privacy', icon: ShieldCheck },
 ] as const
@@ -517,6 +519,37 @@ export const DocsApp: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+
+          {/* 5.5 Settings & Remembered Defaults */}
+          <section id="settings" className="scroll-mt-24 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold tracking-tight text-[var(--sf-text)]">
+                Studio Settings &amp; Remembered Defaults
+              </h2>
+              <p className="text-xs text-[var(--sf-text-secondary)]">
+                Open the gear icon in the Studio header to configure set-once preferences so every new song starts with your signature look.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] space-y-1.5">
+                <h3 className="text-sm font-semibold text-[var(--sf-text)]">
+                  Auto-Remembered Between Songs
+                </h3>
+                <p className="text-xs text-[var(--sf-text-secondary)] leading-relaxed">
+                  Aspect ratio, player template, EQ visualizer style, accent color mode, fades, progress bar timestamp mode, export FPS, and lyrics styling are automatically saved in local browser storage.
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] space-y-1.5">
+                <h3 className="text-sm font-semibold text-[var(--sf-text)]">
+                  New Song Defaults
+                </h3>
+                <p className="text-xs text-[var(--sf-text-secondary)] leading-relaxed">
+                  Set a <strong className="text-[var(--sf-text)]">Default Artist Name</strong>, <strong className="text-[var(--sf-text)]">Default Clip Length</strong> (<code className="font-mono-tabular">15s / 30s / 60s / Full</code>), and <strong className="text-[var(--sf-text)]">Default Fades</strong>. Whenever you drop a new audio file, SoundFrame applies your defaults, reads the new song title from the filename, and clears old lyric lines automatically.
+                </p>
+              </div>
             </div>
           </section>
 
