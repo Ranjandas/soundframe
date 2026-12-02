@@ -110,6 +110,17 @@ export default function App() {
     setInstallPrompt(null)
   }
 
+  const isPlayingRef = useRef(false)
+  const latestConfigRef = useRef<ProjectConfig>(config)
+
+  useEffect(() => {
+    latestConfigRef.current = config
+  }, [config])
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying
+  }, [isPlaying])
+
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
       audioCtxRef.current = new AudioContext()
@@ -121,6 +132,7 @@ export default function App() {
   }, [])
 
   const stopPlaybackNode = useCallback(() => {
+    isPlayingRef.current = false
     if (sourceNodeRef.current) {
       try {
         sourceNodeRef.current.onended = null
@@ -133,6 +145,7 @@ export default function App() {
     }
     if (gainNodeRef.current) {
       try {
+        gainNodeRef.current.gain.cancelScheduledValues(0)
         gainNodeRef.current.disconnect()
       } catch {
         // ignore
@@ -142,12 +155,17 @@ export default function App() {
   }, [])
 
   const startPlaybackFrom = useCallback(
-    (trackTime: number, targetAudio: LoadedAudio, cfg: ProjectConfig) => {
+    function playSegment(
+      trackTime: number,
+      targetAudio: LoadedAudio,
+      cfg: ProjectConfig,
+    ) {
       stopPlaybackNode()
       const ctx = getAudioContext()
+      const clipDuration = Math.max(0.5, cfg.trimEnd - cfg.trimStart)
       const safeStart = Math.max(
         cfg.trimStart,
-        Math.min(cfg.trimEnd - 0.1, trackTime),
+        Math.min(cfg.trimEnd - 0.05, trackTime),
       )
       const remaining = Math.max(0.05, cfg.trimEnd - safeStart)
 
@@ -156,22 +174,30 @@ export default function App() {
 
       const gain = ctx.createGain()
       const now = ctx.currentTime
-      const clipDuration = Math.max(0.5, cfg.trimEnd - cfg.trimStart)
-      const clipElapsedAtStart = safeStart - cfg.trimStart
+      const clipElapsedAtStart = Math.max(0, safeStart - cfg.trimStart)
 
       // Schedule fade-in / fade-out envelope matching exported MP4
       const effFadeIn = Math.min(cfg.fadeIn, clipDuration * 0.45)
       const effFadeOut = Math.min(cfg.fadeOut, clipDuration * 0.45)
-      gain.gain.setValueAtTime(1, now)
+
+      gain.gain.cancelScheduledValues(now)
       if (effFadeIn > 0 && clipElapsedAtStart < effFadeIn) {
         const initRatio = Math.max(0.0001, clipElapsedAtStart / effFadeIn)
         gain.gain.setValueAtTime(initRatio, now)
         gain.gain.linearRampToValueAtTime(1, now + (effFadeIn - clipElapsedAtStart))
+      } else {
+        gain.gain.setValueAtTime(1, now)
       }
+
       if (effFadeOut > 0) {
-        const fadeOutStartRel = Math.max(0, clipDuration - effFadeOut - clipElapsedAtStart)
-        if (fadeOutStartRel < remaining) {
+        const fadeOutStartInClip = clipDuration - effFadeOut
+        const fadeOutStartRel = fadeOutStartInClip - clipElapsedAtStart
+        if (fadeOutStartRel >= 0 && fadeOutStartRel < remaining) {
           gain.gain.setValueAtTime(1, now + fadeOutStartRel)
+          gain.gain.linearRampToValueAtTime(0.0001, now + remaining)
+        } else if (fadeOutStartRel < 0 && remaining > 0.02) {
+          const alreadyRatio = Math.max(0.0001, remaining / effFadeOut)
+          gain.gain.setValueAtTime(alreadyRatio, now)
           gain.gain.linearRampToValueAtTime(0.0001, now + remaining)
         }
       }
@@ -186,6 +212,16 @@ export default function App() {
 
       sourceNodeRef.current = src
       gainNodeRef.current = gain
+      isPlayingRef.current = true
+
+      // Backup loop trigger if requestAnimationFrame was throttled (e.g. background tab)
+      src.onended = () => {
+        if (sourceNodeRef.current === src && isPlayingRef.current) {
+          const currentCfg = latestConfigRef.current
+          playSegment(currentCfg.trimStart, targetAudio, currentCfg)
+        }
+      }
+
       src.start(now, safeStart, remaining)
       setIsPlaying(true)
     },
@@ -200,13 +236,16 @@ export default function App() {
 
     const tick = (nowMs: number) => {
       const ctx = audioCtxRef.current
-      if (!ctx) return
-      const elapsed = ctx.currentTime - playStartCtxTimeRef.current
+      if (!ctx || !isPlayingRef.current) return
+
+      const cfg = latestConfigRef.current
+      const elapsed = Math.max(0, ctx.currentTime - playStartCtxTimeRef.current)
       const current = playStartOffsetRef.current + elapsed
 
-      if (current >= config.trimEnd - 0.02) {
-        // Seamless loop back to clip start
-        startPlaybackFrom(config.trimStart, audio, config)
+      if (current >= cfg.trimEnd - 0.02) {
+        // Seamless loop back to clip start and continue scheduling rAF!
+        startPlaybackFrom(cfg.trimStart, audio, cfg)
+        rafId = requestAnimationFrame(tick)
         return
       }
 
@@ -220,11 +259,12 @@ export default function App() {
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [isPlaying, audio, config, startPlaybackFrom])
+  }, [isPlaying, audio, startPlaybackFrom])
 
   const handleTogglePlay = useCallback(() => {
     if (!audio) return
     if (isPlaying) {
+      isPlayingRef.current = false
       stopPlaybackNode()
       setIsPlaying(false)
     } else {
@@ -261,27 +301,30 @@ export default function App() {
 
   const handleUpdateConfig = useCallback(
     (patch: Partial<ProjectConfig>) => {
-      setConfig((prev) => {
-        const next = { ...prev, ...patch }
-        if (
-          audio &&
-          (patch.trimStart !== undefined || patch.trimEnd !== undefined)
-        ) {
-          if (
-            playbackTimeRef.current < next.trimStart ||
-            playbackTimeRef.current > next.trimEnd
-          ) {
-            playbackTimeRef.current = next.trimStart
-            setDisplayTime(next.trimStart)
-            if (isPlaying) {
-              startPlaybackFrom(next.trimStart, audio, next)
-            }
-          }
+      const prev = latestConfigRef.current
+      const next = { ...prev, ...patch }
+      latestConfigRef.current = next
+      setConfig(next)
+
+      const audioTimingChanged =
+        patch.trimStart !== undefined ||
+        patch.trimEnd !== undefined ||
+        patch.fadeIn !== undefined ||
+        patch.fadeOut !== undefined
+
+      if (audio && audioTimingChanged) {
+        const outOfBounds =
+          playbackTimeRef.current < next.trimStart ||
+          playbackTimeRef.current >= next.trimEnd - 0.05
+        const targetPos = outOfBounds ? next.trimStart : playbackTimeRef.current
+        playbackTimeRef.current = targetPos
+        setDisplayTime(targetPos)
+        if (isPlayingRef.current) {
+          startPlaybackFrom(targetPos, audio, next)
         }
-        return next
-      })
+      }
     },
-    [audio, isPlaying, startPlaybackFrom],
+    [audio, startPlaybackFrom],
   )
 
   const loadPhotoFromUrl = useCallback(
@@ -409,6 +452,7 @@ export default function App() {
           lines: DEMO_LYRICS.map((l) => ({ ...l })),
         },
       }
+      latestConfigRef.current = nextConfig
       setConfig(nextConfig)
       setIsSyncMode(false)
       setSyncIndex(0)
