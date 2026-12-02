@@ -1,4 +1,5 @@
 import { hexWithAlpha, lightenHex } from './colorExtract'
+import { drawSyncedLyrics } from './lyricsRenderer'
 import {
   ASPECT_PRESETS,
   type PhotoFraming,
@@ -481,41 +482,38 @@ export function renderVideoFrame(params: FrameRenderParams): void {
   const leftLabel = formatTime(leftTimeSec)
   const rightLabel = formatTime(rightTimeSec)
 
+  const trackTime = config.trimStart + clipElapsed
+  const lyricsActive =
+    config.lyrics.enabled &&
+    config.lyrics.lines.some((l) => l.text.trim().length > 0)
+
+  const templateArgs: InternalTemplateArgs = {
+    ctx,
+    W,
+    H,
+    config,
+    image,
+    blurredBackdrop,
+    accentColor,
+    backdropTint,
+    bars,
+    progress,
+    trackTime,
+    lyricsActive,
+    leftLabel,
+    rightLabel,
+    isPlaying,
+  }
+
   ctx.save()
   ctx.clearRect(0, 0, W, H)
 
   if (config.template === 'streaming') {
-    renderStreamingTemplate({
-      ctx,
-      W,
-      H,
-      config,
-      image,
-      blurredBackdrop,
-      accentColor,
-      backdropTint,
-      bars,
-      progress,
-      leftLabel,
-      rightLabel,
-      isPlaying,
-    })
+    renderStreamingTemplate(templateArgs)
+  } else if (config.template === 'lyrics-hero') {
+    renderLyricsHeroTemplate(templateArgs)
   } else {
-    renderGlassDockTemplate({
-      ctx,
-      W,
-      H,
-      config,
-      image,
-      blurredBackdrop,
-      accentColor,
-      backdropTint,
-      bars,
-      progress,
-      leftLabel,
-      rightLabel,
-      isPlaying,
-    })
+    renderGlassDockTemplate(templateArgs)
   }
 
   ctx.restore()
@@ -532,6 +530,8 @@ interface InternalTemplateArgs {
   backdropTint: string
   bars: Float32Array
   progress: number
+  trackTime: number
+  lyricsActive: boolean
   leftLabel: string
   rightLabel: string
   isPlaying: boolean
@@ -549,6 +549,8 @@ function renderStreamingTemplate(args: InternalTemplateArgs): void {
     backdropTint,
     bars,
     progress,
+    trackTime,
+    lyricsActive,
     leftLabel,
     rightLabel,
     isPlaying,
@@ -568,8 +570,8 @@ function renderStreamingTemplate(args: InternalTemplateArgs): void {
   // Editorial vignette & vertical contrast scrim for crisp player UI
   const scrim = ctx.createLinearGradient(0, 0, 0, H)
   scrim.addColorStop(0, hexWithAlpha(backdropTint, 0.32))
-  scrim.addColorStop(0.45, 'rgba(10, 11, 15, 0.44)')
-  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.78)')
+  scrim.addColorStop(0.45, 'rgba(10, 11, 15, 0.48)')
+  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.84)')
   ctx.fillStyle = scrim
   ctx.fillRect(0, 0, W, H)
 
@@ -578,10 +580,125 @@ function renderStreamingTemplate(args: InternalTemplateArgs): void {
   const isReels = config.aspectRatio === '9:16'
   const hasText = config.showTrackText
 
-  const sidePad = isSquare ? 110 : 104
+  const sidePad = isSquare ? 96 : 96
   const contentW = W - sidePad * 2
 
-  // Compute artwork size & vertical stack so every aspect ratio looks balanced
+  if (lyricsActive) {
+    // Lyrics-aware compact artwork + dedicated synced lyrics stage + EQ + progress bar
+    let artSize: number
+    let artY: number
+    let textY: number
+    let lyricsY: number
+    let lyricsH: number
+    let eqY: number
+    let eqH: number
+    let progY: number
+
+    if (isSquare) {
+      artSize = hasText ? 310 : 350
+      artY = 52
+      textY = artY + artSize + 22
+      lyricsY = hasText ? textY + 90 : artY + artSize + 28
+      eqH = 66
+      progY = H - 116
+      eqY = progY - eqH - 28
+      lyricsH = Math.max(180, eqY - lyricsY - 20)
+    } else if (isReels) {
+      // Respect Instagram Reels top/bottom UI safe zones
+      artSize = hasText ? 460 : 510
+      artY = 215
+      textY = artY + artSize + 36
+      lyricsY = hasText ? textY + 114 : artY + artSize + 44
+      eqH = 92
+      progY = H - 300
+      eqY = progY - eqH - 42
+      lyricsH = Math.max(320, eqY - lyricsY - 34)
+    } else {
+      // 4:5 Feed (1080×1350)
+      artSize = hasText ? 410 : 456
+      artY = 74
+      textY = artY + artSize + 30
+      lyricsY = hasText ? textY + 100 : artY + artSize + 36
+      eqH = 76
+      progY = H - 140
+      eqY = progY - eqH - 34
+      lyricsH = Math.max(240, eqY - lyricsY - 26)
+    }
+
+    const artX = (W - artSize) / 2
+    const artRadius = isSquare ? 26 : 32
+
+    ctx.save()
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.56)'
+    ctx.shadowBlur = 60
+    ctx.shadowOffsetY = 24
+    ctx.fillStyle = '#14161b'
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.fill()
+    ctx.restore()
+
+    ctx.save()
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.clip()
+    if (image) {
+      drawCoverImage(ctx, image, artX, artY, artSize, artSize, config.framing)
+    } else {
+      drawPlaceholderArtwork(ctx, artX, artY, artSize, artSize, accentColor)
+    }
+    ctx.restore()
+
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
+    ctx.lineWidth = 2
+    drawRoundedRectPath(ctx, artX, artY, artSize, artSize, artRadius)
+    ctx.stroke()
+    ctx.restore()
+
+    if (hasText) {
+      const titleStr = config.title.trim() || 'Untitled Track'
+      const artistStr = config.artist.trim() || 'Unknown Artist'
+      const titleSize = isSquare ? 34 : isReels ? 42 : 38
+      const artistSize = isSquare ? 24 : isReels ? 28 : 26
+
+      ctx.save()
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'top'
+      ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", -apple-system, sans-serif`
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(truncateText(ctx, titleStr, contentW), W / 2, textY)
+
+      ctx.font = `500 ${artistSize}px "Plus Jakarta Sans", -apple-system, sans-serif`
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)'
+      ctx.fillText(
+        truncateText(ctx, artistStr, contentW),
+        W / 2,
+        textY + titleSize + 8,
+      )
+      ctx.restore()
+    }
+
+    drawSyncedLyrics({
+      ctx,
+      lyrics: config.lyrics,
+      trackTime,
+      trimEnd: config.trimEnd,
+      x: sidePad - 12,
+      y: lyricsY,
+      width: contentW + 24,
+      height: lyricsH,
+      accentColor,
+      baseScale: isSquare ? 0.84 : isReels ? 1.02 : 0.94,
+    })
+
+    drawEQVisualizer(ctx, bars, config.visualizerStyle, sidePad, eqY, contentW, eqH, accentColor)
+    drawProgressBar(ctx, sidePad, progY, contentW, progress, leftLabel, rightLabel, accentColor, true)
+    return
+  }
+
+  // Standard (no-lyrics) layout
+  const stdSidePad = isSquare ? 110 : 104
+  const stdContentW = W - stdSidePad * 2
+
   let artSize: number
   let artY: number
   let textY: number
@@ -663,14 +780,18 @@ function renderStreamingTemplate(args: InternalTemplateArgs): void {
 
     ctx.font = `700 ${titleFontSize}px "Plus Jakarta Sans", -apple-system, sans-serif`
     ctx.fillStyle = '#ffffff'
-    ctx.fillText(truncateText(ctx, titleStr, contentW - 84), sidePad, textY)
+    ctx.fillText(truncateText(ctx, titleStr, stdContentW - 84), stdSidePad, textY)
 
     ctx.font = `500 ${artistFontSize}px "Plus Jakarta Sans", -apple-system, sans-serif`
     ctx.fillStyle = 'rgba(255, 255, 255, 0.68)'
-    ctx.fillText(truncateText(ctx, artistStr, contentW - 84), sidePad, textY + titleFontSize + 10)
+    ctx.fillText(
+      truncateText(ctx, artistStr, stdContentW - 84),
+      stdSidePad,
+      textY + titleFontSize + 10,
+    )
 
     // Subtle live audio indicator pill on the right
-    const badgeX = W - sidePad - 52
+    const badgeX = W - stdSidePad - 52
     const badgeY = textY + 12
     ctx.fillStyle = hexWithAlpha(accentColor, 0.18)
     drawRoundedRectPath(ctx, badgeX, badgeY, 52, 52, 26)
@@ -695,13 +816,164 @@ function renderStreamingTemplate(args: InternalTemplateArgs): void {
   }
 
   // 4. Audio-Reactive EQ Visualizer
-  drawEQVisualizer(ctx, bars, config.visualizerStyle, sidePad, eqY, contentW, eqH, accentColor)
+  drawEQVisualizer(ctx, bars, config.visualizerStyle, stdSidePad, eqY, stdContentW, eqH, accentColor)
 
   // 5. Progress Bar + Timestamps
-  drawProgressBar(ctx, sidePad, progY, contentW, progress, leftLabel, rightLabel, accentColor, isSquare)
+  drawProgressBar(ctx, stdSidePad, progY, stdContentW, progress, leftLabel, rightLabel, accentColor, isSquare)
 
   // 6. Transport Controls
-  drawTransportIcons(ctx, W / 2, controlsY, contentW, isPlaying, isSquare ? 0.88 : 1.0)
+  drawTransportIcons(ctx, W / 2, controlsY, stdContentW, isPlaying, isSquare ? 0.88 : 1.0)
+}
+
+function renderLyricsHeroTemplate(args: InternalTemplateArgs): void {
+  const {
+    ctx,
+    W,
+    H,
+    config,
+    image,
+    blurredBackdrop,
+    accentColor,
+    backdropTint,
+    bars,
+    progress,
+    trackTime,
+    lyricsActive,
+    leftLabel,
+    rightLabel,
+  } = args
+
+  // 1. Deep atmospheric blurred backdrop
+  if (blurredBackdrop) {
+    ctx.drawImage(blurredBackdrop, 0, 0, W, H)
+  } else {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H)
+    bgGrad.addColorStop(0, '#1b1d24')
+    bgGrad.addColorStop(1, '#0c0d11')
+    ctx.fillStyle = bgGrad
+    ctx.fillRect(0, 0, W, H)
+  }
+
+  const scrim = ctx.createLinearGradient(0, 0, 0, H)
+  scrim.addColorStop(0, hexWithAlpha(backdropTint, 0.45))
+  scrim.addColorStop(0.5, 'rgba(10, 11, 16, 0.56)')
+  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.88)')
+  ctx.fillStyle = scrim
+  ctx.fillRect(0, 0, W, H)
+
+  const isSquare = config.aspectRatio === '1:1'
+  const isReels = config.aspectRatio === '9:16'
+  const sidePad = 84
+  const contentW = W - sidePad * 2
+
+  const topY = isReels ? 210 : isSquare ? 64 : 78
+  const thumbSize = isSquare ? 104 : 118
+  const thumbRadius = 22
+
+  // 2. Compact Mini-Cover + Track Metadata Header
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+  ctx.shadowBlur = 32
+  ctx.shadowOffsetY = 12
+  ctx.fillStyle = '#14161b'
+  drawRoundedRectPath(ctx, sidePad, topY, thumbSize, thumbSize, thumbRadius)
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  drawRoundedRectPath(ctx, sidePad, topY, thumbSize, thumbSize, thumbRadius)
+  ctx.clip()
+  if (image) {
+    drawCoverImage(ctx, image, sidePad, topY, thumbSize, thumbSize, config.framing)
+  } else {
+    drawPlaceholderArtwork(ctx, sidePad, topY, thumbSize, thumbSize, accentColor)
+  }
+  ctx.restore()
+
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+  ctx.lineWidth = 2
+  drawRoundedRectPath(ctx, sidePad, topY, thumbSize, thumbSize, thumbRadius)
+  ctx.stroke()
+  ctx.restore()
+
+  if (config.showTrackText) {
+    const titleStr = config.title.trim() || 'Untitled Track'
+    const artistStr = config.artist.trim() || 'Unknown Artist'
+    const textX = sidePad + thumbSize + 28
+    const maxTextW = contentW - thumbSize - 104
+
+    ctx.save()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.font = `700 ${isSquare ? 36 : 40}px "Plus Jakarta Sans", -apple-system, sans-serif`
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(truncateText(ctx, titleStr, maxTextW), textX, topY + 14)
+
+    ctx.font = `500 ${isSquare ? 25 : 27}px "Plus Jakarta Sans", -apple-system, sans-serif`
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)'
+    ctx.fillText(truncateText(ctx, artistStr, maxTextW), textX, topY + (isSquare ? 60 : 66))
+    ctx.restore()
+  }
+
+  // Subtle live audio equalizer badge on right of header
+  const badgeX = W - sidePad - 52
+  const badgeY = topY + (thumbSize - 52) / 2
+  ctx.save()
+  ctx.fillStyle = hexWithAlpha(accentColor, 0.18)
+  drawRoundedRectPath(ctx, badgeX, badgeY, 52, 52, 26)
+  ctx.fill()
+  ctx.strokeStyle = hexWithAlpha(accentColor, 0.42)
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  const b0 = 10 + (bars[2] ?? 0.2) * 16
+  const b1 = 12 + (bars[8] ?? 0.4) * 18
+  const b2 = 10 + (bars[16] ?? 0.2) * 16
+  ctx.fillStyle = accentColor
+  drawRoundedRectPath(ctx, badgeX + 14, badgeY + 26 - b0 / 2, 5, b0, 2.5)
+  ctx.fill()
+  drawRoundedRectPath(ctx, badgeX + 23.5, badgeY + 26 - b1 / 2, 5, b1, 2.5)
+  ctx.fill()
+  drawRoundedRectPath(ctx, badgeX + 33, badgeY + 26 - b2 / 2, 5, b2, 2.5)
+  ctx.fill()
+  ctx.restore()
+
+  // 3. Footer EQ + Progress Bar metrics
+  const eqH = isSquare ? 72 : isReels ? 96 : 84
+  const bottomSafe = isReels ? 260 : isSquare ? 64 : 84
+  const progY = H - bottomSafe - 62
+  const eqY = progY - eqH - 36
+
+  // 4. Centerpiece Synced Lyrics Stage
+  const lyricsY = topY + thumbSize + 36
+  const lyricsH = Math.max(260, eqY - lyricsY - 36)
+
+  if (lyricsActive) {
+    drawSyncedLyrics({
+      ctx,
+      lyrics: config.lyrics,
+      trackTime,
+      trimEnd: config.trimEnd,
+      x: sidePad - 6,
+      y: lyricsY,
+      width: contentW + 12,
+      height: lyricsH,
+      accentColor,
+      baseScale: isSquare ? 1.0 : isReels ? 1.18 : 1.12,
+    })
+  } else {
+    ctx.save()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '600 32px "Plus Jakarta Sans", -apple-system, sans-serif'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)'
+    ctx.fillText('Enable Synced Lyrics to display here', W / 2, lyricsY + lyricsH / 2)
+    ctx.restore()
+  }
+
+  drawEQVisualizer(ctx, bars, config.visualizerStyle, sidePad, eqY, contentW, eqH, accentColor)
+  drawProgressBar(ctx, sidePad, progY, contentW, progress, leftLabel, rightLabel, accentColor, true)
 }
 
 function renderGlassDockTemplate(args: InternalTemplateArgs): void {
@@ -715,6 +987,8 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
     accentColor,
     bars,
     progress,
+    trackTime,
+    lyricsActive,
     leftLabel,
     rightLabel,
     isPlaying,
@@ -727,12 +1001,16 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
     drawPlaceholderArtwork(ctx, 0, 0, W, H, accentColor)
   }
 
-  // Gentle bottom gradient scrim for ground & depth
-  const bottomScrim = ctx.createLinearGradient(0, H * 0.45, 0, H)
+  // Gentle bottom gradient scrim for ground & depth (slightly taller when lyrics float above dock)
+  const scrimStart = lyricsActive ? H * 0.24 : H * 0.45
+  const bottomScrim = ctx.createLinearGradient(0, scrimStart, 0, H)
   bottomScrim.addColorStop(0, 'rgba(8, 9, 13, 0)')
-  bottomScrim.addColorStop(1, 'rgba(8, 9, 13, 0.62)')
+  if (lyricsActive) {
+    bottomScrim.addColorStop(0.55, 'rgba(8, 9, 13, 0.42)')
+  }
+  bottomScrim.addColorStop(1, 'rgba(8, 9, 13, 0.72)')
   ctx.fillStyle = bottomScrim
-  ctx.fillRect(0, H * 0.45, W, H * 0.55)
+  ctx.fillRect(0, scrimStart, W, H - scrimStart)
 
   // 2. Floating Frosted-Glass Player Dock
   const isSquare = config.aspectRatio === '1:1'
@@ -763,6 +1041,24 @@ function renderGlassDockTemplate(args: InternalTemplateArgs): void {
   const dockX = dockMarginX
   const dockY = H - bottomSafe - dockH
   const dockRadius = 42
+
+  // 2b. Floating Synced Lyrics cleanly above the glass dock
+  if (lyricsActive) {
+    const lyricsH = isSquare ? 260 : isReels ? 420 : 320
+    const lyricsY = Math.max(isReels ? 220 : 60, dockY - lyricsH - 30)
+    drawSyncedLyrics({
+      ctx,
+      lyrics: config.lyrics,
+      trackTime,
+      trimEnd: config.trimEnd,
+      x: 72,
+      y: lyricsY,
+      width: W - 144,
+      height: lyricsH,
+      accentColor,
+      baseScale: isSquare ? 0.88 : 0.96,
+    })
+  }
 
   // Dock elevation shadow
   ctx.save()

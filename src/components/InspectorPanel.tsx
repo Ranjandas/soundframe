@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import {
   AudioLines,
   Download,
+  FileText,
   Image as ImageIcon,
   Layers,
   Music,
@@ -12,11 +13,13 @@ import {
   Type,
 } from 'lucide-react'
 import { formatTime } from '../lib/canvasRenderer'
+import { LyricsPanel } from './LyricsPanel'
 import { WaveformTrimmer } from './WaveformTrimmer'
 import {
   ASPECT_PRESETS,
   type LoadedAudio,
   type LoadedImage,
+  type LyricsConfig,
   type ProjectConfig,
   type TemplateId,
   type VisualizerStyle,
@@ -31,14 +34,20 @@ interface InspectorPanelProps {
   isDecodingAudio: boolean
   canExport: boolean
   isExporting: boolean
+  isSyncMode: boolean
+  syncIndex: number
   onUploadPhoto: (file: File) => void
   onUploadAudio: (file: File) => void
   onUpdateConfig: (patch: Partial<ProjectConfig>) => void
+  onUpdateLyrics: (patch: Partial<LyricsConfig>) => void
   onSeek: (trackTime: number) => void
+  onToggleSyncMode: () => void
+  onStampSyncLine: () => void
+  onUndoSyncTap: () => void
   onExport: () => void
 }
 
-type MobileTab = 'media' | 'trim' | 'look' | 'export'
+type MobileTab = 'media' | 'trim' | 'lyrics' | 'look' | 'export'
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   config,
@@ -49,10 +58,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   isDecodingAudio,
   canExport,
   isExporting,
+  isSyncMode,
+  syncIndex,
   onUploadPhoto,
   onUploadAudio,
   onUpdateConfig,
+  onUpdateLyrics,
   onSeek,
+  onToggleSyncMode,
+  onStampSyncLine,
+  onUndoSyncTap,
   onExport,
 }) => {
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -88,12 +103,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   return (
     <aside className="w-full lg:w-[416px] xl:w-[436px] lg:h-full min-h-0 shrink-0 lg:border-l border-white/8 bg-[#111318] flex flex-col">
       {/* Mobile Segmented Tab Bar */}
-      <div className="lg:hidden sticky top-14 z-20 px-4 py-2.5 bg-[#111318]/95 backdrop-blur-md border-b border-white/8">
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0b0c0f] border border-white/8">
+      <div className="lg:hidden sticky top-14 z-20 px-3 py-2.5 bg-[#111318]/95 backdrop-blur-md border-b border-white/8">
+        <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#0b0c0f] border border-white/8">
           {(
             [
               { id: 'media', label: 'Media', icon: ImageIcon },
               { id: 'trim', label: 'Trim', icon: Scissors },
+              { id: 'lyrics', label: 'Lyrics', icon: FileText },
               { id: 'look', label: 'Look', icon: SlidersHorizontal },
               { id: 'export', label: 'Export', icon: Download },
             ] as const
@@ -104,14 +120,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 key={id}
                 type="button"
                 onClick={() => setMobileTab(id)}
-                className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-medium transition-colors ${
                   active
                     ? 'bg-zinc-100 text-zinc-950'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{label}</span>
               </button>
             )
           })}
@@ -236,6 +252,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               fadeOut={config.fadeOut}
               currentTime={displayTime}
               accentColor={accentColor}
+              lyricTimestamps={
+                config.lyrics.enabled
+                  ? config.lyrics.lines.map((l) => l.time)
+                  : []
+              }
               onChangeTrim={(start, end) =>
                 onUpdateConfig({ trimStart: start, trimEnd: end })
               }
@@ -253,6 +274,25 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           )}
         </section>
 
+        {/* 2.5 SYNCED LYRICS SECTION */}
+        <section className={`p-5 ${sectionVisible('lyrics')}`}>
+          <LyricsPanel
+            lyrics={config.lyrics}
+            trimStart={config.trimStart}
+            trimEnd={config.trimEnd}
+            hasAudio={Boolean(audio)}
+            currentTime={displayTime}
+            accentColor={accentColor}
+            isSyncMode={isSyncMode}
+            syncIndex={syncIndex}
+            onUpdateLyrics={onUpdateLyrics}
+            onSeek={onSeek}
+            onToggleSyncMode={onToggleSyncMode}
+            onStampSyncLine={onStampSyncLine}
+            onUndoSyncTap={onUndoSyncTap}
+          />
+        </section>
+
         {/* 3. LOOK, VISUALIZER & FRAMING SECTION */}
         <section className={`p-5 space-y-5 ${sectionVisible('look')}`}>
           {/* Template Switcher */}
@@ -261,18 +301,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <Layers className="w-3.5 h-3.5" />
               <h2>Player Template</h2>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {(
                 [
                   {
                     id: 'streaming',
-                    name: 'Streaming Player',
-                    desc: 'Blurred backdrop & cover',
+                    name: 'Streaming',
+                    desc: 'Cover & blur',
                   },
                   {
                     id: 'glass-dock',
-                    name: 'Floating Glass',
-                    desc: 'Full-bleed photo & dock',
+                    name: 'Glass Dock',
+                    desc: 'Full photo',
+                  },
+                  {
+                    id: 'lyrics-hero',
+                    name: 'Lyrics Hero',
+                    desc: 'Lyrics focus',
                   },
                 ] as { id: TemplateId; name: string; desc: string }[]
               ).map((tpl) => {
@@ -283,7 +328,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     id={`template-btn-${tpl.id}`}
                     type="button"
                     onClick={() => onUpdateConfig({ template: tpl.id })}
-                    className={`p-3 rounded-xl text-left border transition-all ${
+                    className={`p-2.5 rounded-xl text-left border transition-all ${
                       active
                         ? 'bg-white/[0.10] border-white/30 text-white'
                         : 'bg-[#171a21] border-white/8 text-zinc-400 hover:text-zinc-200 hover:border-white/16'

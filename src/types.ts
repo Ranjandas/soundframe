@@ -1,10 +1,30 @@
 export type AspectRatioId = '4:5' | '1:1' | '9:16'
 
-export type TemplateId = 'streaming' | 'glass-dock'
+export type TemplateId = 'streaming' | 'glass-dock' | 'lyrics-hero'
 
 export type VisualizerStyle = 'bars' | 'mirrored' | 'pill'
 
 export type TimestampMode = 'clip' | 'track'
+
+export type LyricStyle = 'line-focus' | 'word-reveal' | 'subtitle' | 'paragraph'
+
+export type LyricFontStyle = 'sans' | 'serif'
+
+export interface LyricLine {
+  id: string
+  /** Track-absolute timestamp in seconds */
+  time: number
+  text: string
+}
+
+export interface LyricsConfig {
+  enabled: boolean
+  style: LyricStyle
+  fontStyle: LyricFontStyle
+  /** Scale multiplier from 0.85 to 1.25 */
+  fontScale: number
+  lines: LyricLine[]
+}
 
 export interface AspectPreset {
   id: AspectRatioId
@@ -69,6 +89,7 @@ export interface ProjectConfig {
   fadeOut: number
   timestampMode: TimestampMode
   fps: 30 | 60
+  lyrics: LyricsConfig
 }
 
 export interface LoadedAudio {

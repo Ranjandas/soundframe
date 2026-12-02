@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import { createBlurredBackdrop, renderVideoFrame } from './canvasRenderer'
 import { computeFadeGain, computeSpectrumAtTime } from './fft'
+import { ensureScriptFontsLoaded } from './lyricsUtils'
 import { ASPECT_PRESETS, type ExportResult, type ProjectConfig } from '../types'
 
 export interface ExportProgress {
@@ -148,6 +149,10 @@ export async function exportMusicVideo(options: ExportOptions): Promise<ExportRe
   const clipDuration = Math.max(0.5, config.trimEnd - config.trimStart)
 
   onProgress?.({ phase: 'preparing', percent: 2 })
+
+  if (config.lyrics.enabled && config.lyrics.lines.length > 0) {
+    await ensureScriptFontsLoaded(config.lyrics.lines, config.lyrics.fontStyle)
+  }
 
   const codecs = await probeWebCodecsSupport(W, H, fps, audioBuffer.sampleRate)
   if (!codecs) {

@@ -6,11 +6,17 @@ import { StudioHeader } from './components/StudioHeader'
 import { extractPaletteFromImage } from './lib/colorExtract'
 import { createDemoAudioBuffer } from './lib/demoAudio'
 import { extractWaveformPeaks } from './lib/fft'
+import {
+  DEMO_LYRICS,
+  ensureScriptFontsLoaded,
+  parseLyricsInput,
+} from './lib/lyricsUtils'
 import { exportMusicVideo, type ExportProgress } from './lib/videoExporter'
 import type {
   ExportResult,
   LoadedAudio,
   LoadedImage,
+  LyricsConfig,
   ProjectConfig,
 } from './types'
 
@@ -35,6 +41,13 @@ const DEFAULT_CONFIG: ProjectConfig = {
   fadeOut: 1,
   timestampMode: 'clip',
   fps: 30,
+  lyrics: {
+    enabled: false,
+    style: 'line-focus',
+    fontStyle: 'sans',
+    fontScale: 1.0,
+    lines: [],
+  },
 }
 
 function cleanTitleFromFilename(filename: string): string {
@@ -53,6 +66,12 @@ export default function App() {
   const [isLoadingDemo, setIsLoadingDemo] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
   const [toastError, setToastError] = useState<string | null>(null)
+
+  // Lyrics Tap-to-Sync state
+  const [isSyncMode, setIsSyncMode] = useState(false)
+  const [syncIndex, setSyncIndex] = useState(0)
+  const syncOrderIdsRef = useRef<string[]>([])
+  const syncPrevTimesRef = useRef<Array<{ id: string; prevTime: number }>>([])
 
   // Live playback state
   const [isPlaying, setIsPlaying] = useState(false)
@@ -384,12 +403,19 @@ export default function App() {
         fadeIn: 0,
         fadeOut: 1,
         useAutoAccent: true,
+        lyrics: {
+          ...config.lyrics,
+          enabled: true,
+          lines: DEMO_LYRICS.map((l) => ({ ...l })),
+        },
       }
       setConfig(nextConfig)
+      setIsSyncMode(false)
+      setSyncIndex(0)
       playbackTimeRef.current = 0
       setDisplayTime(0)
 
-      // Auto-start playback so user immediately sees the EQ bars groove
+      // Auto-start playback so user immediately sees the EQ bars & lyrics groove
       startPlaybackFrom(0, demoAudio, nextConfig)
     } catch {
       setToastError('Could not initialize demo session.')
@@ -398,8 +424,96 @@ export default function App() {
     }
   }, [config, getAudioContext, loadPhotoFromUrl, startPlaybackFrom, stopPlaybackNode])
 
-  // Global drag-and-drop support for effortless workflow
-  const handleDrop = (e: React.DragEvent) => {
+  const handleUpdateLyrics = useCallback((patch: Partial<LyricsConfig>) => {
+    setConfig((prev) => ({
+      ...prev,
+      lyrics: { ...prev.lyrics, ...patch },
+    }))
+    if (patch.enabled === false) {
+      setIsSyncMode(false)
+    }
+  }, [])
+
+  // Dynamically load & cache matching regional/serif Google Fonts when lyrics change
+  useEffect(() => {
+    if (!config.lyrics.enabled || config.lyrics.lines.length === 0) return
+    ensureScriptFontsLoaded(config.lyrics.lines, config.lyrics.fontStyle).catch(
+      () => {},
+    )
+  }, [config.lyrics.enabled, config.lyrics.lines, config.lyrics.fontStyle])
+
+  const handleToggleSyncMode = useCallback(() => {
+    if (!audio) return
+    if (isSyncMode) {
+      setIsSyncMode(false)
+      return
+    }
+    const sorted = [...config.lyrics.lines].sort((a, b) => a.time - b.time)
+    if (sorted.length === 0) return
+    syncOrderIdsRef.current = sorted.map((l) => l.id)
+    syncPrevTimesRef.current = []
+    setConfig((prev) => ({
+      ...prev,
+      lyrics: { ...prev.lyrics, lines: sorted },
+    }))
+    setSyncIndex(0)
+    setIsSyncMode(true)
+    startPlaybackFrom(config.trimStart, audio, config)
+  }, [audio, config, isSyncMode, startPlaybackFrom])
+
+  const handleStampSyncLine = useCallback(() => {
+    if (!isSyncMode) return
+    const order = syncOrderIdsRef.current
+    if (syncIndex >= order.length) {
+      setIsSyncMode(false)
+      return
+    }
+    const targetId = order[syncIndex]
+    const targetLine = config.lyrics.lines.find((l) => l.id === targetId)
+    if (!targetLine) {
+      setIsSyncMode(false)
+      return
+    }
+    const stampedTime = +Math.max(0, playbackTimeRef.current).toFixed(2)
+    syncPrevTimesRef.current.push({
+      id: targetLine.id,
+      prevTime: targetLine.time,
+    })
+
+    setConfig((prev) => ({
+      ...prev,
+      lyrics: {
+        ...prev.lyrics,
+        lines: prev.lyrics.lines.map((l) =>
+          l.id === targetLine.id ? { ...l, time: stampedTime } : l,
+        ),
+      },
+    }))
+
+    const nextIdx = syncIndex + 1
+    setSyncIndex(nextIdx)
+    if (nextIdx >= order.length) {
+      setIsSyncMode(false)
+    }
+  }, [config.lyrics.lines, isSyncMode, syncIndex])
+
+  const handleUndoSyncTap = useCallback(() => {
+    const last = syncPrevTimesRef.current.pop()
+    if (!last) return
+    setConfig((prev) => ({
+      ...prev,
+      lyrics: {
+        ...prev.lyrics,
+        lines: prev.lyrics.lines.map((l) =>
+          l.id === last.id ? { ...l, time: last.prevTime } : l,
+        ),
+      },
+    }))
+    setSyncIndex((prev) => Math.max(0, prev - 1))
+  }, [])
+
+  // Global drag-and-drop support for effortless workflow (Photo, Audio, or .LRC)
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragOver(false)
     const files = Array.from(e.dataTransfer.files)
@@ -411,6 +525,12 @@ export default function App() {
         /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(file.name)
       ) {
         handleUploadAudio(file)
+      } else if (/\.(lrc|txt)$/i.test(file.name)) {
+        const text = await file.text()
+        const parsed = parseLyricsInput(text, config.trimStart, config.trimEnd)
+        if (parsed.length > 0) {
+          handleUpdateLyrics({ enabled: true, lines: parsed })
+        }
       }
     }
   }
@@ -429,6 +549,7 @@ export default function App() {
       stopPlaybackNode()
       setIsPlaying(false)
     }
+    setIsSyncMode(false)
 
     if (exportResult?.url) {
       URL.revokeObjectURL(exportResult.url)
@@ -486,7 +607,7 @@ export default function App() {
     }
   }, [stopPlaybackNode])
 
-  // Spacebar shortcut to play/pause when not typing in inputs
+  // Spacebar shortcut: stamp next lyric line during Tap-to-Sync, else play/pause
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -499,13 +620,17 @@ export default function App() {
       ) {
         if (audio && !exportOpen) {
           e.preventDefault()
-          handleTogglePlay()
+          if (isSyncMode) {
+            handleStampSyncLine()
+          } else {
+            handleTogglePlay()
+          }
         }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [audio, exportOpen, handleTogglePlay])
+  }, [audio, exportOpen, isSyncMode, handleStampSyncLine, handleTogglePlay])
 
   return (
     <div
@@ -575,10 +700,16 @@ export default function App() {
           isDecodingAudio={isDecodingAudio}
           canExport={canExport}
           isExporting={isExporting}
+          isSyncMode={isSyncMode}
+          syncIndex={syncIndex}
           onUploadPhoto={handleUploadPhoto}
           onUploadAudio={handleUploadAudio}
           onUpdateConfig={handleUpdateConfig}
+          onUpdateLyrics={handleUpdateLyrics}
           onSeek={handleSeek}
+          onToggleSyncMode={handleToggleSyncMode}
+          onStampSyncLine={handleStampSyncLine}
+          onUndoSyncTap={handleUndoSyncTap}
           onExport={handleStartExport}
         />
       </main>
@@ -588,10 +719,10 @@ export default function App() {
         <div className="fixed inset-0 z-40 pointer-events-none bg-black/70 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="rounded-2xl border-2 border-dashed border-amber-400/70 bg-[#14161b]/95 px-10 py-8 text-center">
             <p className="text-base font-semibold text-zinc-100">
-              Drop your photo or audio file
+              Drop your photo, audio, or .LRC lyrics file
             </p>
             <p className="text-xs text-zinc-400 mt-1">
-              Supports JPG, PNG, WebP, MP3, WAV, M4A, OGG & FLAC
+              Supports JPG, PNG, WebP, MP3, WAV, M4A, OGG, FLAC &amp; .LRC
             </p>
           </div>
         </div>

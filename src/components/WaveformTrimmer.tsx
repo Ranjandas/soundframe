@@ -10,6 +10,7 @@ interface WaveformTrimmerProps {
   fadeOut: number
   currentTime: number
   accentColor: string
+  lyricTimestamps?: number[]
   onChangeTrim: (start: number, end: number) => void
   onChangeFade: (fadeIn: number, fadeOut: number) => void
   onSeek: (trackTime: number) => void
@@ -25,6 +26,7 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
   fadeOut,
   currentTime,
   accentColor,
+  lyricTimestamps = [],
   onChangeTrim,
   onChangeFade,
   onSeek,
@@ -207,6 +209,19 @@ export const WaveformTrimmer: React.FC<WaveformTrimmerProps> = ({
             />
           )}
         </div>
+
+        {/* Subtle lyric sync markers */}
+        {lyricTimestamps.map((t, idx) => {
+          const pct = (t / dur) * 100
+          if (pct < startPct || pct > endPct) return null
+          return (
+            <div
+              key={`${t}-${idx}`}
+              className="absolute bottom-0 w-[2px] h-2.5 rounded-t-full bg-white/70 pointer-events-none z-10"
+              style={{ left: `${pct}%` }}
+            />
+          )
+        })}
 
         {/* Playhead line */}
         <div
