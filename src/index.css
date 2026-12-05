@@ -35,6 +35,7 @@ html.dark {
   --sf-badge-amber-bg: rgba(245, 158, 11, 0.15);
   --sf-badge-amber-text: #fcd34d;
   --sf-badge-amber-border: rgba(245, 158, 11, 0.30);
+  --sf-handle: rgba(255, 255, 255, 0.22);
 }
 
 html.light {
@@ -71,6 +72,7 @@ html.light {
   --sf-badge-amber-bg: rgba(217, 119, 6, 0.12);
   --sf-badge-amber-text: #b45309;
   --sf-badge-amber-border: rgba(217, 119, 6, 0.28);
+  --sf-handle: rgba(24, 24, 27, 0.22);
 }
 
 @layer base {
@@ -141,7 +143,20 @@ input[type='range'].studio-slider::-moz-range-thumb {
   background: var(--sf-scroll-thumb-hover);
 }
 
+/* Hide scrollbars cleanly in horizontal touch strips & mobile bottom sheets */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Safe area bottom padding for installed mobile PWA */
 .pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.pb-dock-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

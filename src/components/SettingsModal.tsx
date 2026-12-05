@@ -44,7 +44,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
@@ -52,7 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="relative w-full max-w-md max-h-[88vh] flex flex-col rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sf-border)] shrink-0">
           <div>

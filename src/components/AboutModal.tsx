@@ -34,7 +34,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="about-modal-title"
@@ -42,7 +42,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto studio-scroll rounded-t-2xl sm:rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sf-border)]">
           <h2 id="about-modal-title" className="text-sm font-semibold text-[var(--sf-text)]">

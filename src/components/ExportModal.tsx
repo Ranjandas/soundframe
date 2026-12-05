@@ -70,14 +70,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--sf-surface)] border border-[var(--sf-border)] shadow-2xl overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sf-border)]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--sf-border)] shrink-0">
           <h2 id="export-modal-title" className="text-sm font-semibold text-[var(--sf-text)]">
             {isExporting
               ? 'Exporting Video'
@@ -99,7 +99,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-5">
+        <div className="p-5 pb-safe space-y-5 overflow-y-auto studio-scroll">
           {isExporting && (
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3">
@@ -163,13 +163,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {result && !isExporting && !error && (
             <div className="space-y-4">
-              <div className="rounded-xl overflow-hidden bg-black border border-[var(--sf-border)] flex items-center justify-center max-h-[46vh]">
+              <div className="rounded-xl overflow-hidden bg-black border border-[var(--sf-border)] flex items-center justify-center max-h-[42dvh]">
                 <video
                   src={result.url}
                   controls
                   playsInline
                   loop
-                  className="max-h-[46vh] w-auto object-contain"
+                  className="max-h-[42dvh] w-auto object-contain"
                 />
               </div>
 

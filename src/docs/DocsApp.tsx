@@ -296,6 +296,11 @@ export const DocsApp: React.FC = () => {
                   <strong className="text-[var(--sf-text)]">Drag Canvas</strong>{' '}
                   Reposition photo focal point
                 </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-[var(--sf-text)]">Tap Canvas / Dock (Mobile)</strong>{' '}
+                  Play or pause preview; tap active tab or Done to expand fullscreen
+                </span>
               </div>
             </div>
           </section>
