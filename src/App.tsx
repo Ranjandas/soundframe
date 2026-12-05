@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AboutModal } from './components/AboutModal'
 import { ExportModal } from './components/ExportModal'
 import { InspectorPanel } from './components/InspectorPanel'
+import { MobileActionSheet } from './components/MobileActionSheet'
+import {
+  MobileBottomEditor,
+  type MobileEditorTab,
+} from './components/MobileBottomEditor'
 import { PreviewStage } from './components/PreviewStage'
 import { SettingsModal } from './components/SettingsModal'
 import { StudioHeader } from './components/StudioHeader'
@@ -81,9 +86,11 @@ export default function App() {
   const playStartCtxTimeRef = useRef(0)
   const playStartOffsetRef = useRef(0)
 
-  // Export, Settings & About modals
+  // Export, Settings, About & Mobile sheets
   const [aboutOpen, setAboutOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [mobileTab, setMobileTab] = useState<MobileEditorTab | null>('media')
   const [exportOpen, setExportOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null)
@@ -733,6 +740,16 @@ export default function App() {
     }
   }, [stopPlaybackNode])
 
+  const handleChangeMobileTab = useCallback(
+    (nextTab: MobileEditorTab | null) => {
+      if (nextTab !== 'lyrics' && isSyncMode) {
+        setIsSyncMode(false)
+      }
+      setMobileTab(nextTab)
+    },
+    [isSyncMode],
+  )
+
   // Spacebar shortcut: stamp next lyric line during Tap-to-Sync, else play/pause
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -744,7 +761,7 @@ export default function App() {
           e.target instanceof HTMLSelectElement
         )
       ) {
-        if (audio && !exportOpen && !aboutOpen && !settingsOpen) {
+        if (audio && !exportOpen && !aboutOpen && !settingsOpen && !mobileMoreOpen) {
           e.preventDefault()
           if (isSyncMode) {
             handleStampSyncLine()
@@ -761,6 +778,7 @@ export default function App() {
     exportOpen,
     aboutOpen,
     settingsOpen,
+    mobileMoreOpen,
     isSyncMode,
     handleStampSyncLine,
     handleTogglePlay,
@@ -776,24 +794,27 @@ export default function App() {
         if (e.currentTarget === e.target) setIsDragOver(false)
       }}
       onDrop={handleDrop}
-      className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[var(--sf-bg)] text-[var(--sf-text)]"
+      className="h-[100dvh] lg:h-screen overflow-hidden flex flex-col bg-[var(--sf-bg)] text-[var(--sf-text)]"
     >
       <StudioHeader
+        aspectRatio={config.aspectRatio}
         canExport={canExport}
         isExporting={isExporting}
         isLoadingDemo={isLoadingDemo}
         canInstallPwa={Boolean(installPrompt)}
         themePreference={themePreference}
+        onChangeAspect={(aspectRatio) => handleUpdateConfig({ aspectRatio })}
         onCycleTheme={cycleTheme}
         onLoadDemo={handleLoadDemo}
         onInstallPwa={handleInstallPwa}
         onExport={handleStartExport}
         onOpenAbout={() => setAboutOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenMobileMore={() => setMobileMoreOpen(true)}
       />
 
       {toastError && (
-        <div className="mx-4 mt-3 lg:mx-6 px-4 py-2.5 rounded-xl bg-red-500/12 border border-red-500/25 text-xs text-red-600 dark:text-red-200 flex items-center justify-between shrink-0">
+        <div className="mx-3 mt-2 lg:mx-6 lg:mt-3 px-4 py-2 rounded-xl bg-red-500/12 border border-red-500/25 text-xs text-red-600 dark:text-red-200 flex items-center justify-between shrink-0">
           <span>{toastError}</span>
           <button
             type="button"
@@ -806,11 +827,11 @@ export default function App() {
       )}
 
       {/* Main Responsive Studio Split */}
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
-        {/* Left / Top: Live Interactive Canvas Stage */}
+      <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        {/* Left / Top: Adaptive Live Canvas Stage */}
         <section
           aria-label="Live video preview"
-          className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
+          className="flex-1 min-h-0 flex items-center justify-center p-2.5 sm:p-4 lg:p-6 overflow-hidden"
           style={{
             background:
               'radial-gradient(ellipse at top, var(--sf-stage-glow), transparent 65%)',
@@ -832,7 +853,7 @@ export default function App() {
           />
         </section>
 
-        {/* Right / Bottom: Studio Inspector */}
+        {/* Desktop Right Studio Inspector */}
         <InspectorPanel
           config={config}
           audio={audio}
@@ -854,6 +875,30 @@ export default function App() {
           onUndoSyncTap={handleUndoSyncTap}
           onOpenSettings={() => setSettingsOpen(true)}
           onExport={handleStartExport}
+        />
+
+        {/* Mobile Bottom Tool Sheet + Thumb Dock */}
+        <MobileBottomEditor
+          activeTab={mobileTab}
+          onChangeTab={handleChangeMobileTab}
+          config={config}
+          audio={audio}
+          image={image}
+          accentColor={accentColor}
+          displayTime={displayTime}
+          isDecodingAudio={isDecodingAudio}
+          isLoadingDemo={isLoadingDemo}
+          isSyncMode={isSyncMode}
+          syncIndex={syncIndex}
+          onUploadPhoto={handleUploadPhoto}
+          onUploadAudio={handleUploadAudio}
+          onLoadDemo={handleLoadDemo}
+          onUpdateConfig={handleUpdateConfig}
+          onUpdateLyrics={handleUpdateLyrics}
+          onSeek={handleSeek}
+          onToggleSyncMode={handleToggleSyncMode}
+          onStampSyncLine={handleStampSyncLine}
+          onUndoSyncTap={handleUndoSyncTap}
         />
       </main>
 
@@ -897,6 +942,23 @@ export default function App() {
         onChangeFps={(fps) => handleUpdateConfig({ fps })}
         onResetDefaults={handleResetDefaults}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      {/* Mobile Overflow Options Sheet */}
+      <MobileActionSheet
+        isOpen={mobileMoreOpen}
+        themePreference={themePreference}
+        fps={config.fps}
+        rememberSettings={preferences.rememberSettings}
+        hasMedia={Boolean(audio || image)}
+        isLoadingDemo={isLoadingDemo}
+        canInstallPwa={Boolean(installPrompt)}
+        onClose={() => setMobileMoreOpen(false)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onCycleTheme={cycleTheme}
+        onLoadDemo={handleLoadDemo}
+        onInstallPwa={handleInstallPwa}
+        onOpenAbout={() => setAboutOpen(true)}
       />
 
       {/* About SoundFrame Dialog */}

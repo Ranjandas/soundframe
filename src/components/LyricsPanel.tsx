@@ -32,6 +32,7 @@ interface LyricsPanelProps {
   accentColor: string
   isSyncMode: boolean
   syncIndex: number
+  compact?: boolean
   onUpdateLyrics: (patch: Partial<LyricsConfig>) => void
   onSeek: (trackTime: number) => void
   onToggleSyncMode: () => void
@@ -55,12 +56,14 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   accentColor,
   isSyncMode,
   syncIndex,
+  compact = false,
   onUpdateLyrics,
   onSeek,
   onToggleSyncMode,
   onStampSyncLine,
   onUndoSyncTap,
 }) => {
+  const idPrefix = compact ? 'mobile-' : ''
   const [pasteOpen, setPasteOpen] = useState(lyrics.lines.length === 0)
   const prevLineCountRef = useRef(lyrics.lines.length)
   const [rawInput, setRawInput] = useState('')
@@ -167,38 +170,118 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
     }
   }
 
+  // Dedicated 1-Thumb Tap-to-Sync Pad when compact mobile sync mode is active
+  if (compact && isSyncMode && syncIndex < sortedLines.length) {
+    const nextLine = sortedLines[syncIndex]
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-amber-500">
+            Line {syncIndex + 1} / {sortedLines.length}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="mobile-undo-sync-tap-btn"
+              disabled={syncIndex === 0}
+              onClick={onUndoSyncTap}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--sf-surface-alt)] text-[var(--sf-text)] border border-[var(--sf-border)] disabled:opacity-40"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              id="mobile-stop-tap-sync-btn"
+              onClick={onToggleSyncMode}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)]"
+            >
+              Finish
+            </button>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-[var(--sf-surface-alt)] border border-[var(--sf-border)] space-y-1">
+          <p className="text-[10px] uppercase tracking-wider text-[var(--sf-text-muted)]">
+            Next up:
+          </p>
+          <p
+            dir={detectTextRTL(nextLine.text) ? 'rtl' : 'ltr'}
+            className="text-xs font-semibold text-[var(--sf-text)] truncate"
+          >
+            {nextLine.text}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="mobile-tap-stamp-line-btn"
+          onClick={onStampSyncLine}
+          className="w-full py-4 px-4 rounded-2xl text-sm font-bold text-zinc-950 shadow-lg active:scale-[0.98] transition-transform"
+          style={{ backgroundColor: accentColor }}
+        >
+          TAP TO STAMP LINE
+        </button>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-4">
-      {/* Header + Master Toggle */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <FileText className="w-3.5 h-3.5 text-[var(--sf-text-secondary)]" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
-            Synced Lyrics
-          </h2>
+    <div className={compact ? 'space-y-3' : 'space-y-4'}>
+      {/* Header + Master Toggle (+ Mobile Tap-to-Sync Pill) */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {compact ? (
+            <span className="text-xs font-semibold text-[var(--sf-text)]">
+              Show Lyrics
+            </span>
+          ) : (
+            <>
+              <FileText className="w-3.5 h-3.5 text-[var(--sf-text-secondary)]" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
+                Synced Lyrics
+              </h2>
+            </>
+          )}
+          <button
+            type="button"
+            id={`${idPrefix}toggle-lyrics-btn`}
+            role="switch"
+            aria-checked={lyrics.enabled}
+            aria-label="Toggle synced lyrics"
+            onClick={() => onUpdateLyrics({ enabled: !lyrics.enabled })}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+              lyrics.enabled ? 'bg-amber-500' : 'bg-[var(--sf-subtle-hover)]'
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                lyrics.enabled ? 'translate-x-4.5' : 'translate-x-1'
+              }`}
+            />
+          </button>
           {lyrics.lines.length > 0 && (
-            <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)]">
+            <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] truncate">
               {scriptInfo.label}
             </span>
           )}
         </div>
 
-        <button
-          type="button"
-          id="toggle-lyrics-btn"
-          role="switch"
-          aria-checked={lyrics.enabled}
-          onClick={() => onUpdateLyrics({ enabled: !lyrics.enabled })}
-          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-            lyrics.enabled ? 'bg-amber-500' : 'bg-[var(--sf-subtle-hover)]'
-          }`}
-        >
-          <span
-            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
-              lyrics.enabled ? 'translate-x-4.5' : 'translate-x-1'
+        {compact && lyrics.enabled && sortedLines.length > 0 && (
+          <button
+            type="button"
+            id="mobile-start-tap-sync-btn"
+            disabled={!hasAudio}
+            onClick={onToggleSyncMode}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all shrink-0 ${
+              hasAudio
+                ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] active:scale-95'
+                : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
             }`}
-          />
-        </button>
+          >
+            Tap-to-Sync
+          </button>
+        )}
       </div>
 
       {!lyrics.enabled ? (
@@ -206,29 +289,52 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           Turn on Synced Lyrics to overlay timed cover lyrics in any language (Latin, Malayalam, Hindi, Tamil, Arabic RTL, Japanese &amp; more) with Tap-to-Sync timing.
         </p>
       ) : (
-        <div className="space-y-4">
-          {/* Style Grid */}
-          <div className="grid grid-cols-2 gap-1.5">
-            {STYLE_OPTIONS.map((opt) => {
-              const active = lyrics.style === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  id={`lyric-style-${opt.id}`}
-                  type="button"
-                  onClick={() => onUpdateLyrics({ style: opt.id })}
-                  className={`p-2.5 rounded-xl text-left border transition-all ${
-                    active
-                      ? 'bg-[var(--sf-subtle-hover)] border-[var(--sf-border-strong)] text-[var(--sf-text)]'
-                      : 'bg-[var(--sf-surface-alt)] border-[var(--sf-border)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:border-[var(--sf-border-strong)]'
-                  }`}
-                >
-                  <p className="text-xs font-semibold">{opt.label}</p>
-                  <p className="text-[11px] text-[var(--sf-text-muted)] mt-0.5">{opt.hint}</p>
-                </button>
-              )
-            })}
-          </div>
+        <div className={compact ? 'space-y-3' : 'space-y-4'}>
+          {/* Lyric Progression Styles */}
+          {compact ? (
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {STYLE_OPTIONS.map((opt) => {
+                const active = lyrics.style === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    id={`mobile-lyric-style-${opt.id}`}
+                    type="button"
+                    onClick={() => onUpdateLyrics({ style: opt.id })}
+                    className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] border-transparent'
+                        : 'bg-[var(--sf-surface-alt)] border-[var(--sf-border)] text-[var(--sf-text-secondary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              {STYLE_OPTIONS.map((opt) => {
+                const active = lyrics.style === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    id={`lyric-style-${opt.id}`}
+                    type="button"
+                    onClick={() => onUpdateLyrics({ style: opt.id })}
+                    className={`p-2.5 rounded-xl text-left border transition-all ${
+                      active
+                        ? 'bg-[var(--sf-subtle-hover)] border-[var(--sf-border-strong)] text-[var(--sf-text)]'
+                        : 'bg-[var(--sf-surface-alt)] border-[var(--sf-border)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:border-[var(--sf-border-strong)]'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold">{opt.label}</p>
+                    <p className="text-[11px] text-[var(--sf-text-muted)] mt-0.5">{opt.hint}</p>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {/* Font Family & Size */}
           <div className="flex items-center justify-between gap-3">
@@ -241,7 +347,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               ).map((f) => (
                 <button
                   key={f.id}
-                  id={`lyric-font-${f.id}`}
+                  id={`${idPrefix}lyric-font-${f.id}`}
                   type="button"
                   onClick={() => onUpdateLyrics({ fontStyle: f.id })}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
@@ -258,7 +364,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             <div className="flex items-center gap-2 flex-1">
               <span className="text-xs text-[var(--sf-text-secondary)]">Size</span>
               <input
-                id="lyric-size-slider"
+                id={`${idPrefix}lyric-size-slider`}
                 type="range"
                 min={0.85}
                 max={1.25}
@@ -275,19 +381,19 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             </div>
           </div>
 
-          {/* Paste Lyrics or Import .LRC */}
+          {/* Paste Lyrics or Import .LRC (+ compact timing shifts) */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                id="toggle-paste-lyrics-btn"
+                id={`${idPrefix}toggle-paste-lyrics-btn`}
                 onClick={() => setPasteOpen((prev) => !prev)}
                 className="text-xs font-medium text-[var(--sf-text)] hover:opacity-80 underline underline-offset-4 decoration-[var(--sf-border-strong)]"
               >
                 {pasteOpen
                   ? 'Hide Paste Box'
                   : lyrics.lines.length > 0
-                    ? 'Replace / Paste Lyrics'
+                    ? 'Paste / Replace'
                     : 'Paste Lyrics'}
               </button>
 
@@ -301,18 +407,18 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 />
                 <button
                   type="button"
-                  id="upload-lrc-btn"
+                  id={`${idPrefix}upload-lrc-btn`}
                   onClick={() => lrcFileInputRef.current?.click()}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
                 >
                   <Upload className="w-3 h-3" />
-                  <span>Import .LRC</span>
+                  <span>{compact ? '.LRC' : 'Import .LRC'}</span>
                 </button>
 
                 {lyrics.lines.length > 0 && (
                   <button
                     type="button"
-                    id="copy-lrc-btn"
+                    id={`${idPrefix}copy-lrc-btn`}
                     onClick={handleCopyLrc}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)] transition-colors"
                     title="Copy synced lyrics as LRC"
@@ -322,8 +428,29 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
-                    <span>{copiedLrc ? 'Copied' : 'Copy LRC'}</span>
+                    <span>{copiedLrc ? 'Copied' : compact ? 'LRC' : 'Copy LRC'}</span>
                   </button>
+                )}
+
+                {compact && sortedLines.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleShiftAll(-0.5)}
+                      title="Shift all lines 0.5s earlier"
+                      className="px-1.5 py-1 rounded-lg text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] border border-[var(--sf-border)]"
+                    >
+                      -0.5s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShiftAll(0.5)}
+                      title="Shift all lines 0.5s later"
+                      className="px-1.5 py-1 rounded-lg text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] border border-[var(--sf-border)]"
+                    >
+                      +0.5s
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -331,8 +458,8 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             {pasteOpen && (
               <div className="space-y-2 p-3 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
                 <textarea
-                  id="lyrics-paste-textarea"
-                  rows={4}
+                  id={`${idPrefix}lyrics-paste-textarea`}
+                  rows={compact ? 3 : 4}
                   value={rawInput}
                   onChange={(e) => setRawInput(e.target.value)}
                   placeholder="Paste plain lyrics (1 line per row) or [mm:ss.xx] LRC lines in any language…"
@@ -344,7 +471,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   </span>
                   <button
                     type="button"
-                    id="apply-lyrics-btn"
+                    id={`${idPrefix}apply-lyrics-btn`}
                     disabled={!rawInput.trim()}
                     onClick={handleApplyPasted}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)] hover:bg-[var(--sf-cta-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
@@ -356,52 +483,54 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             )}
           </div>
 
-          {/* Tap-to-Sync Cover Controls */}
+          {/* Desktop Tap-to-Sync Controls + Synced Line List */}
           {sortedLines.length > 0 && (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  id="start-tap-sync-btn"
-                  disabled={!hasAudio}
-                  onClick={onToggleSyncMode}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all ${
-                    isSyncMode
-                      ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
+              {!compact && (
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    id="start-tap-sync-btn"
+                    disabled={!hasAudio}
+                    onClick={onToggleSyncMode}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all ${
+                      isSyncMode
+                        ? 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
+                        : hasAudio
+                          ? 'bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]'
+                          : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
+                    }`}
+                  >
+                    {isSyncMode
+                      ? 'Stop Tap-to-Sync'
                       : hasAudio
-                        ? 'bg-[var(--sf-subtle)] text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]'
-                        : 'bg-[var(--sf-subtle)] text-[var(--sf-text-muted)] opacity-50 cursor-not-allowed'
-                  }`}
-                >
-                  {isSyncMode
-                    ? 'Stop Tap-to-Sync'
-                    : hasAudio
-                      ? 'Start Tap-to-Sync (for Covers)'
-                      : 'Upload Audio to Tap-to-Sync'}
-                </button>
+                        ? 'Start Tap-to-Sync (for Covers)'
+                        : 'Upload Audio to Tap-to-Sync'}
+                  </button>
 
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => handleShiftAll(-0.5)}
-                    title="Shift all lines 0.5s earlier"
-                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
-                  >
-                    -0.5s
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleShiftAll(0.5)}
-                    title="Shift all lines 0.5s later"
-                    className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
-                  >
-                    +0.5s
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleShiftAll(-0.5)}
+                      title="Shift all lines 0.5s earlier"
+                      className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
+                    >
+                      -0.5s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShiftAll(0.5)}
+                      title="Shift all lines 0.5s later"
+                      className="px-2 py-2 rounded-xl text-[11px] font-mono-tabular bg-[var(--sf-subtle)] text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] hover:bg-[var(--sf-subtle-hover)] border border-[var(--sf-border)]"
+                    >
+                      +0.5s
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Active Tap-to-Sync Studio Banner */}
-              {isSyncMode && syncIndex < sortedLines.length && (
+              {/* Desktop Active Tap-to-Sync Studio Banner */}
+              {!compact && isSyncMode && syncIndex < sortedLines.length && (
                 <div
                   className="p-3 rounded-xl border space-y-2.5"
                   style={{
@@ -447,7 +576,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               )}
 
               {/* Synced Lyric Timeline List */}
-              <div className="space-y-1.5 max-h-56 overflow-y-auto studio-scroll pr-0.5">
+              <div
+                className={`space-y-1.5 ${
+                  compact ? '' : 'max-h-56 overflow-y-auto studio-scroll pr-0.5'
+                }`}
+              >
                 {sortedLines.map((line, i) => {
                   const isActive = line.id === activeLineId
                   const isNextToSync = isSyncMode && i === syncIndex
@@ -514,7 +647,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
 
               <button
                 type="button"
-                id="add-lyric-line-btn"
+                id={`${idPrefix}add-lyric-line-btn`}
                 onClick={handleAddBlankLine}
                 className="w-full py-1.5 rounded-xl text-xs font-medium text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)] bg-[var(--sf-subtle)] hover:bg-[var(--sf-subtle-hover)] border border-dashed border-[var(--sf-border)] flex items-center justify-center gap-1.5 transition-colors"
               >

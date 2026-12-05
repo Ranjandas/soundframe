@@ -1,15 +1,12 @@
-import React, { useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import {
   AudioLines,
   Download,
-  FileText,
   Image as ImageIcon,
   Layers,
   Music,
   RotateCcw,
-  Scissors,
   Settings,
-  SlidersHorizontal,
   Sparkles,
   Type,
 } from 'lucide-react'
@@ -49,8 +46,6 @@ interface InspectorPanelProps {
   onExport: () => void
 }
 
-type MobileTab = 'media' | 'trim' | 'lyrics' | 'look' | 'export'
-
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   config,
   audio,
@@ -75,7 +70,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 }) => {
   const photoInputRef = useRef<HTMLInputElement>(null)
   const audioInputRef = useRef<HTMLInputElement>(null)
-  const [mobileTab, setMobileTab] = useState<MobileTab>('media')
 
   const swatches = image?.palette.swatches ?? [
     '#f59e0b',
@@ -100,47 +94,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     e.target.value = ''
   }
 
-  const sectionVisible = (tab: MobileTab) =>
-    mobileTab === tab ? 'block' : 'hidden lg:block'
-
   return (
-    <aside className="w-full lg:w-[416px] xl:w-[436px] lg:h-full min-h-0 shrink-0 lg:border-l border-[var(--sf-border)] bg-[var(--sf-panel)] flex flex-col">
-      {/* Mobile Segmented Tab Bar */}
-      <div className="lg:hidden sticky top-14 z-20 px-3 py-2.5 bg-[var(--sf-panel)]/95 backdrop-blur-md border-b border-[var(--sf-border)]">
-        <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[var(--sf-input)] border border-[var(--sf-border)]">
-          {(
-            [
-              { id: 'media', label: 'Media', icon: ImageIcon },
-              { id: 'trim', label: 'Trim', icon: Scissors },
-              { id: 'lyrics', label: 'Lyrics', icon: FileText },
-              { id: 'look', label: 'Look', icon: SlidersHorizontal },
-              { id: 'export', label: 'Export', icon: Download },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const active = mobileTab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setMobileTab(id)}
-                className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-[var(--sf-cta-bg)] text-[var(--sf-cta-text)]'
-                    : 'text-[var(--sf-text-secondary)] hover:text-[var(--sf-text)]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Scrollable Inspector Content */}
+    <aside className="hidden lg:flex lg:w-[416px] xl:w-[436px] lg:h-full min-h-0 shrink-0 lg:border-l border-[var(--sf-border)] bg-[var(--sf-panel)] flex-col">
+      {/* Scrollable Desktop Inspector Content */}
       <div className="flex-1 overflow-y-auto studio-scroll divide-y divide-[var(--sf-border)] pb-safe">
         {/* 1. MEDIA SECTION */}
-        <section className={`p-5 space-y-3.5 ${sectionVisible('media')}`}>
+        <section className="p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
               Media
@@ -236,7 +195,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </section>
 
         {/* 2. AUDIO TRIM & FADES SECTION */}
-        <section className={`p-5 space-y-3.5 ${sectionVisible('trim')}`}>
+        <section className="p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
               Audio Clip & Fades
@@ -273,14 +232,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--sf-border)] bg-[var(--sf-subtle)] px-4 py-6 text-center">
               <p className="text-xs text-[var(--sf-text-secondary)]">
-                Upload an audio track or tap <strong className="text-[var(--sf-text)]">Try Demo</strong> to trim your highlight and preview the waveform.
+                Upload an audio track or click <strong className="text-[var(--sf-text)]">Try Demo</strong> to trim your highlight and preview the waveform.
               </p>
             </div>
           )}
         </section>
 
         {/* 2.5 SYNCED LYRICS SECTION */}
-        <section className={`p-5 ${sectionVisible('lyrics')}`}>
+        <section className="p-5">
           <LyricsPanel
             lyrics={config.lyrics}
             trimStart={config.trimStart}
@@ -299,7 +258,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </section>
 
         {/* 3. LOOK, VISUALIZER & FRAMING SECTION */}
-        <section className={`p-5 space-y-5 ${sectionVisible('look')}`}>
+        <section className="p-5 space-y-5">
           {/* Template Switcher */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
@@ -577,7 +536,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </section>
 
         {/* 4. EXPORT SECTION */}
-        <section className={`p-5 space-y-4 ${sectionVisible('export')}`}>
+        <section className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--sf-text-secondary)]">
               Export Video
